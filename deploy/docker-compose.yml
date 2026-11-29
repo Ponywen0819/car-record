@@ -47,7 +47,8 @@ services:
       PORT: "8080"
       DATABASE_URL: ${DATABASE_URL:?set DATABASE_URL (see the comment at the top of this file)}
       API_TOKEN: ${API_TOKEN:-}
-    restart: unless-stopped
+    # Podman only restarts `always` containers at boot (podman-restart.service).
+    restart: always
 
 networks:
   gw-car-record:
