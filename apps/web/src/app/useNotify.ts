@@ -2,8 +2,14 @@ import { useCallback } from 'react';
 import { useIonToast } from '@ionic/react';
 import type { Undoable } from '../features/dashboard/undoableActions';
 import { errorMessage } from '../features/forms/formKit';
+import { isDesktopNow } from '../hooks/useMediaQuery';
 
 export const TAB_BAR_ID = 'main-tab-bar';
+
+/** Undo toasts sit above the phone tab bar; on desktop the tab bar is hidden. */
+export function undoToastAnchor(desktop: boolean): string | undefined {
+  return !desktop && document.getElementById(TAB_BAR_ID) ? TAB_BAR_ID : undefined;
+}
 
 /** Lightweight toasts (SPEC §5.5) and undo toasts (SPEC §5.2: undo instead of confirm). */
 export function useNotify() {
@@ -28,7 +34,7 @@ export function useNotify() {
         message: u.message,
         duration: 5000,
         position: 'bottom',
-        positionAnchor: document.getElementById(TAB_BAR_ID) ? TAB_BAR_ID : undefined,
+        positionAnchor: undoToastAnchor(isDesktopNow()),
         buttons: [
           {
             text: '復原',

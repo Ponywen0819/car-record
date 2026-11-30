@@ -19,7 +19,7 @@ export function OnboardingPage() {
   );
 
   return (
-    <IonPage>
+    <IonPage className="page-onboarding">
       <VehicleForm
         chrome="standalone"
         title="歡迎使用車輛記錄"

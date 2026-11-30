@@ -17,6 +17,8 @@ import { useNotify } from '../../app/useNotify';
 import { useLongPress } from '../../hooks/useLongPress';
 import { deadlineSummary, LEVEL_COLORS, reminderSummary } from '../dashboard/dashboardModel';
 import { completeDeadlineWithUndo, snoozeAmount, snoozeWithUndo } from '../dashboard/undoableActions';
+import { useIsDesktop } from '../../hooks/useMediaQuery';
+import { RowActions } from '../../components/RowActions';
 
 const LEVEL_TEXT: Record<string, string> = { overdue: '已逾期', soon: '即將到期', unknown: '未知', ok: '正常' };
 
@@ -35,6 +37,7 @@ export function ReminderItem(props: { status: ReminderStatus }) {
   const { state, today } = useVehicleContext();
   const sheet = useFormSheet();
   const notify = useNotify();
+  const desktop = useIsDesktop();
   const [present] = useIonActionSheet();
   const sliding = useRef<HTMLIonItemSlidingElement>(null);
 
@@ -84,6 +87,14 @@ export function ReminderItem(props: { status: ReminderStatus }) {
         <IonNote slot="end" color={LEVEL_COLORS[s.level]}>
           {s.snoozed ? '已延後' : LEVEL_TEXT[s.level]}
         </IonNote>
+        {desktop ? (
+          <RowActions
+            actions={[
+              { label: s.level === 'unknown' ? '登錄' : '完成', onClick: done },
+              { label: '延後', onClick: snooze },
+            ]}
+          />
+        ) : null}
       </IonItem>
       <IonItemOptions side="end" onIonSwipe={snooze}>
         <IonItemOption color="warning" expandable onClick={snooze}>
@@ -101,6 +112,7 @@ export function DeadlineItem(props: { status: DeadlineStatus }) {
   const { today } = useVehicleContext();
   const sheet = useFormSheet();
   const notify = useNotify();
+  const desktop = useIsDesktop();
   const [present] = useIonActionSheet();
   const sliding = useRef<HTMLIonItemSlidingElement>(null);
 
@@ -140,6 +152,14 @@ export function DeadlineItem(props: { status: DeadlineStatus }) {
         <IonNote slot="end" color={LEVEL_COLORS[d.level]}>
           {LEVEL_TEXT[d.level]}
         </IonNote>
+        {desktop ? (
+          <RowActions
+            actions={[
+              { label: '完成', onClick: complete },
+              { label: '編輯', onClick: edit },
+            ]}
+          />
+        ) : null}
       </IonItem>
       <IonItemOptions side="end">
         <IonItemOption color="medium" onClick={edit}>

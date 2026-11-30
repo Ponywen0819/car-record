@@ -19,6 +19,8 @@ import { formatKm, formatNumber } from '../../lib/format';
 import { swipeDirection } from '../stats/statsModel';
 import { DeadlineItem, ReminderItem } from '../reminders/ReminderItems';
 import { economyUnit } from './dashboardModel';
+import { useIsDesktop } from '../../hooks/useMediaQuery';
+import { hint } from '../../app/hints';
 
 const HOME_REMINDER_LIMIT = 5;
 
@@ -127,19 +129,85 @@ export function HomePage() {
   const status = useSyncStatus();
   const { state } = useVehicleContext();
   const sheet = useFormSheet();
+  const desktop = useIsDesktop();
 
   const urgent = state.reminders.filter((r) => r.level !== 'ok');
   const shownReminders = (urgent.length > 0 ? urgent : state.reminders).slice(0, HOME_REMINDER_LIMIT);
   const deadlines = state.deadlines.filter((d) => d.level !== 'ok').concat(state.deadlines.filter((d) => d.level === 'ok')).slice(0, 3);
 
+  const reminders = (
+    <>
+      <div className="section-title">
+        <span>保養提醒</span>
+        <Link to="/reminders">全部</Link>
+      </div>
+      {shownReminders.length > 0 ? (
+        <IonList className="inset-list">
+          {shownReminders.map((s) => (
+            <ReminderItem key={s.rule.id} status={s} />
+          ))}
+        </IonList>
+      ) : (
+        <div className="card empty">
+          還沒有提醒規則。
+          <br />
+          <button type="button" className="plain-button" style={{ marginTop: 8, padding: '0 16px' }} onClick={() => sheet.open({ kind: 'reminderRule' })}>
+            新增提醒規則
+          </button>
+        </div>
+      )}
+      {urgent.length === 0 && state.reminders.length > 0 ? (
+        <div className="field-hint" style={{ margin: '6px 20px' }}>
+          👍 目前沒有快到期的保養
+        </div>
+      ) : null}
+      <div className="field-hint" style={{ margin: '6px 20px' }}>
+        {hint('reminders', desktop)}
+      </div>
+    </>
+  );
+
+  const deadlineSection = (
+    <>
+      <div className="section-title">
+        <span>證件與費用到期</span>
+        <button type="button" onClick={() => sheet.open({ kind: 'deadline' })}>
+          新增
+        </button>
+      </div>
+      {deadlines.length > 0 ? (
+        <IonList className="inset-list">
+          {deadlines.map((d) => (
+            <DeadlineItem key={d.deadline.id} status={d} />
+          ))}
+        </IonList>
+      ) : (
+        <div className="card empty">保險、驗車、牌照稅等到期日可以加在這裡。</div>
+      )}
+    </>
+  );
+
+  const economy = (
+    <>
+      <div className="section-title">
+        <span>油耗</span>
+        <Link to="/stats">統計</Link>
+      </div>
+      <EconomyCard />
+    </>
+  );
+
   return (
-    <IonPage>
+    <IonPage className="page-wide">
       <IonHeader>
         <IonToolbar>
           <IonTitle>首頁</IonTitle>
-          <IonButtons slot="end" style={{ paddingRight: 8 }}>
-            <SyncChip status={status} onTap={() => void engine.syncNow()} />
-          </IonButtons>
+          {/* desktop: the sync chip lives in the side nav */}
+          {desktop ? null : (
+            <IonButtons slot="end" style={{ paddingRight: 8 }}>
+              <SyncChip status={status} onTap={() => void engine.syncNow()} />
+            </IonButtons>
+          )}
         </IonToolbar>
       </IonHeader>
       <IonContent>
@@ -152,57 +220,25 @@ export function HomePage() {
           <IonRefresherContent />
         </IonRefresher>
 
-        <VehicleCard />
-
-        <div className="section-title">
-          <span>保養提醒</span>
-          <Link to="/reminders">全部</Link>
-        </div>
-        {shownReminders.length > 0 ? (
-          <IonList className="inset-list">
-            {shownReminders.map((s) => (
-              <ReminderItem key={s.rule.id} status={s} />
-            ))}
-          </IonList>
-        ) : (
-          <div className="card empty">
-            還沒有提醒規則。
-            <br />
-            <button type="button" className="plain-button" style={{ marginTop: 8, padding: '0 16px' }} onClick={() => sheet.open({ kind: 'reminderRule' })}>
-              新增提醒規則
-            </button>
+        {desktop ? (
+          <div className="home-columns">
+            <div>
+              <VehicleCard />
+              {economy}
+            </div>
+            <div>
+              {reminders}
+              {deadlineSection}
+            </div>
           </div>
-        )}
-        {urgent.length === 0 && state.reminders.length > 0 ? (
-          <div className="field-hint" style={{ margin: '6px 20px' }}>
-            👍 目前沒有快到期的保養
-          </div>
-        ) : null}
-        <div className="field-hint" style={{ margin: '6px 20px' }}>
-          右滑：完成並記錄保養 · 左滑：延後 · 點一下：更多動作
-        </div>
-
-        <div className="section-title">
-          <span>證件與費用到期</span>
-          <button type="button" onClick={() => sheet.open({ kind: 'deadline' })}>
-            新增
-          </button>
-        </div>
-        {deadlines.length > 0 ? (
-          <IonList className="inset-list">
-            {deadlines.map((d) => (
-              <DeadlineItem key={d.deadline.id} status={d} />
-            ))}
-          </IonList>
         ) : (
-          <div className="card empty">保險、驗車、牌照稅等到期日可以加在這裡。</div>
+          <>
+            <VehicleCard />
+            {reminders}
+            {deadlineSection}
+            {economy}
+          </>
         )}
-
-        <div className="section-title">
-          <span>油耗</span>
-          <Link to="/stats">統計</Link>
-        </div>
-        <EconomyCard />
         <div style={{ height: 24 }} />
       </IonContent>
     </IonPage>

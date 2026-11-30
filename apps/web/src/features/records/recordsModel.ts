@@ -8,6 +8,7 @@ import {
   type MaintenanceRecord,
 } from '@car-record/shared';
 import { formatKm, formatNumber, monthLabel } from '../../lib/format';
+import type { FormRequest } from '../../app/formRequest';
 
 export type RecordTable = 'fuel' | 'maintenance' | 'expenses';
 export type RecordFilter = 'all' | RecordTable;
@@ -35,6 +36,18 @@ interface RowBase {
 
 export function tableToFormKind(table: RecordTable): EntryKind {
   return table === 'expenses' ? 'expense' : table;
+}
+
+/** Edit a record in the form dialog (desktop; the phone opens /records/:table/:id). */
+export function editRequest(row: RecordRow): FormRequest {
+  switch (row.table) {
+    case 'fuel':
+      return { kind: 'fuel', record: row.record };
+    case 'maintenance':
+      return { kind: 'maintenance', record: row.record };
+    case 'expenses':
+      return { kind: 'expense', record: row.record };
+  }
 }
 
 export const TABLE_NOUNS: Record<RecordTable, string> = {

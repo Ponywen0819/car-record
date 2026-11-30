@@ -17,6 +17,8 @@ import { VehicleSelectionProvider, VehicleStateProvider, useVehicleContext, useV
 import { FormSheetProvider } from './app/FormSheet';
 import { AddTabButton } from './app/AddTabButton';
 import { AddRoute } from './app/AddRoute';
+import { DesktopNav, useKeyboardShortcuts } from './app/DesktopNav';
+import { useIsDesktop } from './hooks/useMediaQuery';
 import { ErrorBoundary } from './app/ErrorBoundary';
 import { updateAppBadge } from './app/appBadge';
 import { TAB_BAR_ID } from './app/useNotify';
@@ -83,6 +85,23 @@ function Tabs() {
   );
 }
 
+/**
+ * Phone: the bottom tab bar. Desktop (≥ 992px): side navigation + the same router outlet;
+ * the tab bar is hidden by CSS (`.is-desktop`) so the outlet is never remounted.
+ */
+function Shell() {
+  const desktop = useIsDesktop();
+  useKeyboardShortcuts();
+  return (
+    <div className={`app-shell${desktop ? ' is-desktop' : ''}`}>
+      {desktop ? <DesktopNav /> : null}
+      <div className="app-main">
+        <Tabs />
+      </div>
+    </div>
+  );
+}
+
 function Main(props: { initialAdd: AddKind | null }) {
   const { current } = useVehicleSelection();
   if (!current) return <OnboardingPage />;
@@ -91,7 +110,7 @@ function Main(props: { initialAdd: AddKind | null }) {
       <AppBadge />
       <IonReactRouter>
         <FormSheetProvider initialRequest={props.initialAdd ? { kind: props.initialAdd } : null}>
-          <Tabs />
+          <Shell />
         </FormSheetProvider>
       </IonReactRouter>
     </VehicleStateProvider>
