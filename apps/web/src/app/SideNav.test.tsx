@@ -1,0 +1,94 @@
+import { describe, expect, it, vi } from 'vitest';
+import { render, screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { SideNav, type SideNavProps } from './SideNav';
+
+const vehicles = [
+  { id: 'v1', name: '小白' },
+  { id: 'v2', name: '小黑' },
+];
+
+function renderNav(p: Partial<SideNavProps> = {}) {
+  const props: SideNavProps = {
+    vehicles,
+    currentId: 'v1',
+    onSelectVehicle: vi.fn(),
+    active: 'records',
+    onNavigate: vi.fn(),
+    onAdd: vi.fn(),
+    ev: false,
+    ...p,
+  };
+  render(<SideNav {...props} />);
+  return props;
+}
+
+describe('<SideNav>', () => {
+  it('links every page and marks the active one', () => {
+    renderNav();
+    const nav = screen.getByRole('navigation', { name: '主要導覽' });
+    const links = within(nav).getAllByRole('link');
+    expect(links.map((l) => l.textContent?.replace(/G .$/, '').trim())).toEqual(['首頁', '紀錄', '統計', '提醒', '設定']);
+    expect(within(nav).getByRole('link', { name: /紀錄/ })).toHaveAttribute('aria-current', 'page');
+    expect(within(nav).getByRole('link', { name: /首頁/ })).not.toHaveAttribute('aria-current');
+    expect(within(nav).getByRole('link', { name: /統計/ })).toHaveAttribute('href', '/stats');
+  });
+
+  it('navigates in-app on click', async () => {
+    const p = renderNav();
+    await userEvent.click(screen.getByRole('link', { name: /統計/ }));
+    expect(p.onNavigate).toHaveBeenCalledWith('/stats');
+  });
+
+  it('"＋ 新增紀錄" opens a menu of record kinds', async () => {
+    const p = renderNav();
+    const add = screen.getByRole('button', { name: /新增紀錄/ });
+    expect(add).toHaveAttribute('aria-expanded', 'false');
+    expect(screen.queryByRole('menu')).toBeNull();
+
+    await userEvent.click(add);
+    expect(add).toHaveAttribute('aria-expanded', 'true');
+    const items = within(screen.getByRole('menu')).getAllByRole('menuitem');
+    expect(items.map((i) => i.textContent)).toEqual([
+      expect.stringContaining('加油'),
+      expect.stringContaining('保養維修'),
+      expect.stringContaining('其他費用'),
+    ]);
+
+    await userEvent.click(screen.getByRole('menuitem', { name: /保養維修/ }));
+    expect(p.onAdd).toHaveBeenCalledWith('maintenance');
+    expect(screen.queryByRole('menu')).toBeNull();
+  });
+
+  it('says 充電 for an EV', async () => {
+    renderNav({ ev: true });
+    await userEvent.click(screen.getByRole('button', { name: /新增紀錄/ }));
+    expect(screen.getByRole('menuitem', { name: /充電/ })).toBeInTheDocument();
+  });
+
+  it('closes the add menu with Escape', async () => {
+    renderNav();
+    await userEvent.click(screen.getByRole('button', { name: /新增紀錄/ }));
+    await userEvent.keyboard('{Escape}');
+    expect(screen.queryByRole('menu')).toBeNull();
+  });
+
+  it('switches vehicles with a select when there are several', async () => {
+    const p = renderNav();
+    const select = screen.getByRole('combobox', { name: '目前車輛' });
+    expect(select).toHaveValue('v1');
+    await userEvent.selectOptions(select, 'v2');
+    expect(p.onSelectVehicle).toHaveBeenCalledWith('v2');
+  });
+
+  it('just shows the name when there is one vehicle', () => {
+    renderNav({ vehicles: [vehicles[0]!] });
+    expect(screen.queryByRole('combobox')).toBeNull();
+    expect(screen.getByText('小白')).toBeInTheDocument();
+  });
+
+  it('renders the footer slot (sync status)', () => {
+    renderNav({ footer: <span>✓ 已同步</span> });
+    expect(screen.getByText('✓ 已同步')).toBeInTheDocument();
+  });
+});
