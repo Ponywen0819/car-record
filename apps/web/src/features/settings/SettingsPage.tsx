@@ -33,6 +33,8 @@ import { errorMessage, toDraft } from '../forms/formKit';
 import { deleteWithUndo } from '../dashboard/undoableActions';
 import { CSV_COLUMNS, TABLE_LABELS } from './exportModel';
 import { useExporters, type CsvTable } from './useExporters';
+import { useIsDesktop } from '../../hooks/useMediaQuery';
+import { RowActions } from '../../components/RowActions';
 
 function VehicleRow(props: { vehicle: Vehicle; current: boolean }) {
   const { vehicle: v } = props;
@@ -40,6 +42,7 @@ function VehicleRow(props: { vehicle: Vehicle; current: boolean }) {
   const { vehicles, setCurrentId } = useVehicleSelection();
   const sheet = useFormSheet();
   const notify = useNotify();
+  const desktop = useIsDesktop();
   const [present] = useIonActionSheet();
   const sliding = useRef<HTMLIonItemSlidingElement>(null);
 
@@ -86,6 +89,7 @@ function VehicleRow(props: { vehicle: Vehicle; current: boolean }) {
         <IonButton slot="end" fill="clear" onClick={(e) => { e.stopPropagation(); edit(); }}>
           編輯
         </IonButton>
+        {desktop ? <RowActions actions={[{ label: '刪除', onClick: remove, tone: 'danger' }]} /> : null}
       </IonItem>
       <IonItemOptions side="end" onIonSwipe={remove}>
         <IonItemOption color="danger" expandable onClick={remove}>
@@ -107,6 +111,7 @@ function RuleRow(props: { rule: ReminderRule }) {
   const { db } = useServices();
   const sheet = useFormSheet();
   const notify = useNotify();
+  const desktop = useIsDesktop();
   const remove = () => void notify.runUndoable(() => deleteWithUndo(db, 'reminderRules', rule.id, `「${rule.label}」提醒`));
   const toggle = (enabled: boolean) => {
     saveRecord(db, 'reminderRules', { ...toDraft(rule), enabled } as Draft<'reminderRules'>).catch((e) =>
@@ -127,6 +132,7 @@ function RuleRow(props: { rule: ReminderRule }) {
           onClick={(e) => e.stopPropagation()}
           onIonChange={(e) => toggle(e.detail.checked)}
         />
+        {desktop ? <RowActions actions={[{ label: '刪除', onClick: remove, tone: 'danger' }]} /> : null}
       </IonItem>
       <IonItemOptions side="end" onIonSwipe={remove}>
         <IonItemOption color="danger" expandable onClick={remove}>
@@ -142,6 +148,7 @@ function DeadlineRow(props: { deadline: Deadline }) {
   const { db } = useServices();
   const sheet = useFormSheet();
   const notify = useNotify();
+  const desktop = useIsDesktop();
   const remove = () => void notify.runUndoable(() => deleteWithUndo(db, 'deadlines', d.id, `「${d.label}」`));
   return (
     <IonItemSliding>
@@ -152,6 +159,7 @@ function DeadlineRow(props: { deadline: Deadline }) {
             {d.dueDate} · 提前 {d.remindDaysBefore} 天{d.repeatEveryMonths ? ` · 每 ${d.repeatEveryMonths} 個月` : ''}
           </p>
         </IonLabel>
+        {desktop ? <RowActions actions={[{ label: '刪除', onClick: remove, tone: 'danger' }]} /> : null}
       </IonItem>
       <IonItemOptions side="end" onIonSwipe={remove}>
         <IonItemOption color="danger" expandable onClick={remove}>

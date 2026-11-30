@@ -27,7 +27,10 @@ import type { FormRequest } from '../../app/formRequest';
 import { useLongPress } from '../../hooks/useLongPress';
 import { formatMoney } from '../../lib/format';
 import { deleteWithUndo } from '../dashboard/undoableActions';
-import { groupByMonth, TABLE_NOUNS, toRecordRows, type RecordFilter, type RecordRow } from './recordsModel';
+import { editRequest, groupByMonth, TABLE_NOUNS, toRecordRows, type RecordFilter, type RecordRow } from './recordsModel';
+import { useIsDesktop } from '../../hooks/useMediaQuery';
+import { hint } from '../../app/hints';
+import { RowActions } from '../../components/RowActions';
 
 const SEGMENTS: { value: RecordFilter; label: string }[] = [
   { value: 'all', label: '全部' },
@@ -52,9 +55,10 @@ const ICONS: Record<RecordRow['table'], string> = { fuel: '⛽', maintenance: '�
 /**
  * Swipe left = delete (undo toast), swipe right = duplicate as a new record with today's
  * defaults, long-press = menu, tap = edit (SPEC §5.2).
+ * Desktop: hover buttons instead of swipes, right click = menu, edit in the form dialog.
  */
-function RecordItem(props: { row: RecordRow }) {
-  const { row } = props;
+function RecordItem(props: { row: RecordRow; desktop: boolean }) {
+  const { row, desktop } = props;
   const { db } = useServices();
   const sheet = useFormSheet();
   const notify = useNotify();
@@ -62,7 +66,7 @@ function RecordItem(props: { row: RecordRow }) {
   const [present] = useIonActionSheet();
   const sliding = useRef<HTMLIonItemSlidingElement>(null);
 
-  const edit = () => history.push(`/records/${row.table}/${row.id}`);
+  const edit = () => (desktop ? sheet.open(editRequest(row)) : history.push(`/records/${row.table}/${row.id}`));
   const duplicate = () => {
     void sliding.current?.close();
     sheet.open(duplicateRequest(row));
@@ -106,6 +110,14 @@ function RecordItem(props: { row: RecordRow }) {
             {formatMoney(row.cost)}
           </IonNote>
         ) : null}
+        {desktop ? (
+          <RowActions
+            actions={[
+              { label: '複製', onClick: duplicate },
+              { label: '刪除', onClick: remove, tone: 'danger' },
+            ]}
+          />
+        ) : null}
       </IonItem>
       <IonItemOptions side="end" onIonSwipe={remove}>
         <IonItemOption color="danger" expandable onClick={remove}>
@@ -118,6 +130,7 @@ function RecordItem(props: { row: RecordRow }) {
 
 export function RecordsPage() {
   const { vehicle, data } = useVehicleContext();
+  const desktop = useIsDesktop();
   const [filter, setFilter] = useState<RecordFilter>('all');
   const groups = useMemo(
     () => groupByMonth(toRecordRows(data, filter, vehicle.fuelType)),
@@ -142,7 +155,7 @@ export function RecordsPage() {
       </IonHeader>
       <IonContent>
         {groups.length === 0 ? (
-          <div className="empty">還沒有紀錄。點下方 ＋ 新增，長按 ＋ 直接記加油。</div>
+          <div className="empty">{hint('recordsEmpty', desktop)}</div>
         ) : (
           <IonList>
             {groups.map((g) => (
@@ -154,14 +167,14 @@ export function RecordsPage() {
                   </div>
                 </IonItemDivider>
                 {g.rows.map((row) => (
-                  <RecordItem key={`${row.table}-${row.id}`} row={row} />
+                  <RecordItem key={`${row.table}-${row.id}`} row={row} desktop={desktop} />
                 ))}
               </IonItemGroup>
             ))}
           </IonList>
         )}
         <div className="field-hint" style={{ margin: '12px 20px 32px', textAlign: 'center' }}>
-          左滑刪除 · 右滑複製 · 長按更多
+          {hint('records', desktop)}
         </div>
       </IonContent>
     </IonPage>

@@ -12,6 +12,8 @@ import {
 } from '@ionic/react';
 import { useVehicleContext } from '../../app/vehicleContext';
 import { buildStats, swipeDirection, type StatsPeriod } from './statsModel';
+import { useIsDesktop } from '../../hooks/useMediaQuery';
+import { hint } from '../../app/hints';
 
 // Chart.js is loaded only when the stats tab is opened.
 const StatsCharts = lazy(() => import('./StatsCharts'));
@@ -21,9 +23,10 @@ export function StatsPage() {
   const [period, setPeriod] = useState<StatsPeriod>(6);
   const stats = useMemo(() => buildStats(data, today, period), [data, today, period]);
   const start = useRef<{ x: number; y: number } | null>(null);
+  const desktop = useIsDesktop();
 
   return (
-    <IonPage>
+    <IonPage className="page-wide">
       <IonHeader>
         <IonToolbar>
           <IonTitle>統計</IonTitle>
@@ -67,7 +70,7 @@ export function StatsPage() {
             <StatsCharts stats={stats} fuelType={vehicle.fuelType} />
           </Suspense>
           <div className="field-hint" style={{ margin: '12px 20px 32px', textAlign: 'center' }}>
-            {stats.range.from} ～ {stats.range.to} · 左右滑切換期間 · 點圖表看數值
+            {stats.range.from} ～ {stats.range.to} · {hint('stats', desktop)}
           </div>
         </div>
       </IonContent>

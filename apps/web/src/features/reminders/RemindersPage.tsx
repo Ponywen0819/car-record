@@ -13,20 +13,25 @@ import { useVehicleContext } from '../../app/vehicleContext';
 import { useFormSheet } from '../../app/FormSheet';
 import { useExporters } from '../settings/useExporters';
 import { DeadlineItem, ReminderItem } from './ReminderItems';
+import { useIsDesktop } from '../../hooks/useMediaQuery';
 
 /** /reminders — every reminder and deadline (deep link target, SPEC §5.4). */
 export function RemindersPage() {
   const { vehicle, state } = useVehicleContext();
   const sheet = useFormSheet();
   const exporters = useExporters();
+  // desktop: a top-level page in the side nav, so no back button
+  const desktop = useIsDesktop();
 
   return (
     <IonPage>
       <IonHeader>
         <IonToolbar>
-          <IonButtons slot="start">
-            <IonBackButton defaultHref="/home" text="首頁" />
-          </IonButtons>
+          {desktop ? null : (
+            <IonButtons slot="start">
+              <IonBackButton defaultHref="/home" text="首頁" />
+            </IonButtons>
+          )}
           <IonTitle>提醒</IonTitle>
           <IonButtons slot="end">
             <IonButton onClick={() => void exporters.exportIcs()}>加入行事曆</IonButton>
