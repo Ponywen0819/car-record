@@ -1,9 +1,12 @@
 import { createContext, useCallback, useContext, useMemo, useRef, useState, type ReactNode } from 'react';
-import { IonModal, useIonActionSheet, useIonAlert } from '@ionic/react';
-import type { FormRequest } from './formRequest';
+import { Sheet } from '@ponywen0819/ui-kit';
+import { FORM_TITLE_ID, type FormRequest } from './formRequest';
 import { FormHost } from './FormHost';
 import { sheetPresentation } from './sheetPresentation';
+import { useDiscardGuard } from './useDiscardGuard';
 import { isDesktopNow, useIsDesktop } from '../hooks/useMediaQuery';
+
+export { FORM_TITLE_ID };
 
 interface FormSheetApi {
   open: (request: FormRequest) => void;
@@ -28,13 +31,10 @@ export function FormSheetProvider(props: { children: ReactNode; initialRequest?:
   // A deep-link request opens on first render, so read the width directly here.
   const [expanded, setExpanded] = useState(() => sheetPresentation(isDesktopNow()).startExpanded);
   const dirty = useRef(false);
-  const modal = useRef<HTMLIonModalElement>(null);
-  const [presentSheet] = useIonActionSheet();
-  const [presentAlert] = useIonAlert();
   const desktop = useIsDesktop();
-  const pres = sheetPresentation(desktop);
-  const startExpanded = useRef(pres.startExpanded);
-  startExpanded.current = pres.startExpanded;
+  const guard = useDiscardGuard(desktop);
+  const startExpanded = useRef(sheetPresentation(desktop).startExpanded);
+  startExpanded.current = sheetPresentation(desktop).startExpanded;
 
   const open = useCallback((r: FormRequest) => {
     dirty.current = false;
@@ -43,41 +43,25 @@ export function FormSheetProvider(props: { children: ReactNode; initialRequest?:
     setRequest(r);
   }, []);
 
-  const canDismiss = useCallback(
-    async (_data?: unknown, role?: string): Promise<boolean> => {
-      if (role === 'saved' || !dirty.current) return true;
-      return new Promise<boolean>((resolve) => {
-        if (desktop) {
-          void presentAlert({
-            header: '要捨棄尚未儲存的內容嗎？',
-            buttons: [
-              { text: '繼續編輯', role: 'cancel' },
-              { text: '捨棄', role: 'destructive' },
-            ],
-            onDidDismiss: (e) => resolve(e.detail.role === 'destructive'),
-          });
-          return;
-        }
-        void presentSheet({
-          header: '要捨棄尚未儲存的內容嗎？',
-          buttons: [
-            { text: '捨棄', role: 'destructive' },
-            { text: '繼續編輯', role: 'cancel' },
-          ],
-          onDidDismiss: (e) => resolve(e.detail.role === 'destructive'),
-        });
+  const closeNow = useCallback(() => {
+    dirty.current = false;
+    setRequest(null);
+  }, []);
+
+  const canClose = useCallback(() => guard(dirty.current), [guard]);
+  const onHostClose = useCallback(
+    (saved: boolean) => {
+      if (saved) {
+        closeNow();
+        return;
+      }
+      void guard(dirty.current).then((ok) => {
+        if (ok) closeNow();
       });
     },
-    [presentSheet, presentAlert, desktop],
+    [closeNow, guard],
   );
-
-  const onClose = useCallback((saved: boolean) => {
-    void modal.current?.dismiss(undefined, saved ? 'saved' : 'cancel');
-  }, []);
-  const onExpand = useCallback(() => {
-    if (!startExpanded.current) void modal.current?.setCurrentBreakpoint(1);
-    setExpanded(true);
-  }, []);
+  const onExpand = useCallback(() => setExpanded(true), []);
   const onDirtyChange = useCallback((d: boolean) => {
     dirty.current = d;
   }, []);
@@ -87,20 +71,14 @@ export function FormSheetProvider(props: { children: ReactNode; initialRequest?:
   return (
     <FormSheetContext.Provider value={api}>
       {props.children}
-      <IonModal
-        ref={modal}
-        isOpen={request !== null}
-        className={pres.cssClass}
-        breakpoints={pres.breakpoints}
-        initialBreakpoint={pres.initialBreakpoint}
-        handleBehavior={pres.handleBehavior}
-        expandToScroll={false}
-        canDismiss={canDismiss}
-        onIonBreakpointDidChange={(e) => setExpanded(e.detail.breakpoint === 1)}
-        onDidDismiss={() => {
-          dirty.current = false;
-          setRequest(null);
-        }}
+      <Sheet
+        open={request !== null}
+        labelledBy={FORM_TITLE_ID}
+        presentation={desktop ? 'dialog' : 'sheet'}
+        detent={expanded ? 'full' : 'large'}
+        onDetentChange={(d) => setExpanded(d === 'full')}
+        canClose={canClose}
+        onClose={closeNow}
       >
         {request ? (
           <FormHost
@@ -110,10 +88,10 @@ export function FormSheetProvider(props: { children: ReactNode; initialRequest?:
             expanded={expanded}
             onExpand={onExpand}
             onDirtyChange={onDirtyChange}
-            onClose={onClose}
+            onClose={onHostClose}
           />
         ) : null}
-      </IonModal>
+      </Sheet>
     </FormSheetContext.Provider>
   );
 }

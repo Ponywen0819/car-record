@@ -1,11 +1,13 @@
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
+import { themeInit } from '@ponywen0819/ui-kit/vite';
 import { VitePWA } from 'vite-plugin-pwa';
 import { manifest } from './src/pwaManifest';
 
 export default defineConfig({
   plugins: [
     react(),
+    themeInit(),
     VitePWA({
       registerType: 'autoUpdate',
       // Registered manually in src/app/registerServiceWorker.ts (avoids a workbox-window dependency).

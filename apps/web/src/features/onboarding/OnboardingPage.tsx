@@ -1,5 +1,4 @@
 import { useCallback } from 'react';
-import { IonPage } from '@ionic/react';
 import type { Vehicle } from '@car-record/shared';
 import { useVehicleSelection } from '../../app/vehicleContext';
 import { useNotify } from '../../app/useNotify';
@@ -19,7 +18,7 @@ export function OnboardingPage() {
   );
 
   return (
-    <IonPage className="page-onboarding">
+    <div className="ui-app-page page-onboarding">
       <VehicleForm
         chrome="standalone"
         title="歡迎使用車輛記錄"
@@ -35,6 +34,6 @@ export function OnboardingPage() {
           </p>
         }
       />
-    </IonPage>
+    </div>
   );
 }

@@ -18,6 +18,9 @@ export type FormRequest =
 
 export type FormChrome = 'sheet' | 'page' | 'standalone';
 
+/** Accessible name target for the sheet dialog when rendered with `chrome="sheet"`. */
+export const FORM_TITLE_ID = 'form-sheet-title';
+
 export interface FormProps<R extends FormRequest = FormRequest> {
   request: R;
   chrome: FormChrome;

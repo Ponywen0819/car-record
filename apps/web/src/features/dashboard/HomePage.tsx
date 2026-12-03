@@ -1,15 +1,5 @@
 import { useRef } from 'react';
-import {
-  IonButtons,
-  IonContent,
-  IonHeader,
-  IonList,
-  IonPage,
-  IonRefresher,
-  IonRefresherContent,
-  IonTitle,
-  IonToolbar,
-} from '@ionic/react';
+import { Page, PageHeader } from '@ponywen0819/ui-kit';
 import { Link } from 'react-router-dom';
 import { useServices, useSyncStatus } from '../../app/services';
 import { useVehicleContext, useVehicleSelection } from '../../app/vehicleContext';
@@ -142,11 +132,11 @@ export function HomePage() {
         <Link to="/reminders">全部</Link>
       </div>
       {shownReminders.length > 0 ? (
-        <IonList className="inset-list">
+        <ul className="ui-list ui-list-inset">
           {shownReminders.map((s) => (
             <ReminderItem key={s.rule.id} status={s} />
           ))}
-        </IonList>
+        </ul>
       ) : (
         <div className="card empty">
           還沒有提醒規則。
@@ -176,11 +166,11 @@ export function HomePage() {
         </button>
       </div>
       {deadlines.length > 0 ? (
-        <IonList className="inset-list">
+        <ul className="ui-list ui-list-inset">
           {deadlines.map((d) => (
             <DeadlineItem key={d.deadline.id} status={d} />
           ))}
-        </IonList>
+        </ul>
       ) : (
         <div className="card empty">保險、驗車、牌照稅等到期日可以加在這裡。</div>
       )}
@@ -198,49 +188,39 @@ export function HomePage() {
   );
 
   return (
-    <IonPage className="page-wide">
-      <IonHeader>
-        <IonToolbar>
-          <IonTitle>首頁</IonTitle>
-          {/* desktop: the sync chip lives in the side nav */}
-          {desktop ? null : (
-            <IonButtons slot="end" style={{ paddingRight: 8 }}>
-              <SyncChip status={status} onTap={() => void engine.syncNow()} />
-            </IonButtons>
-          )}
-        </IonToolbar>
-      </IonHeader>
-      <IonContent>
-        <IonRefresher
-          slot="fixed"
-          onIonRefresh={(e) => {
-            void engine.syncNow().finally(() => e.detail.complete());
-          }}
-        >
-          <IonRefresherContent />
-        </IonRefresher>
-
-        {desktop ? (
-          <div className="home-columns">
-            <div>
-              <VehicleCard />
-              {economy}
-            </div>
-            <div>
-              {reminders}
-              {deadlineSection}
-            </div>
-          </div>
-        ) : (
-          <>
+    <Page
+      className="page-wide"
+      onRefresh={async () => {
+        await engine.syncNow();
+      }}
+      header={
+        <PageHeader
+          title="首頁"
+          // desktop: the sync chip lives in the side nav
+          end={desktop ? null : <SyncChip status={status} onTap={() => void engine.syncNow()} />}
+        />
+      }
+    >
+      {desktop ? (
+        <div className="home-columns">
+          <div>
             <VehicleCard />
+            {economy}
+          </div>
+          <div>
             {reminders}
             {deadlineSection}
-            {economy}
-          </>
-        )}
-        <div style={{ height: 24 }} />
-      </IonContent>
-    </IonPage>
+          </div>
+        </div>
+      ) : (
+        <>
+          <VehicleCard />
+          {reminders}
+          {deadlineSection}
+          {economy}
+        </>
+      )}
+      <div style={{ height: 24 }} />
+    </Page>
   );
 }

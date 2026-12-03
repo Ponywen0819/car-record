@@ -211,7 +211,7 @@ interface ReminderRule {
 | 形式 | **PWA**（加入主畫面） | 免上架費；iOS 16.4 以後支援推播、App 圖示角標 |
 | 語言 | **TypeScript** | 資料模型多，型別能減少錯誤 |
 | 框架 | **React + Vite** | 生態系最大，資料最好找 |
-| UI 元件 | **Ionic React（iOS 模式）** | 內建 iOS 原生手感的元件：滑動返回、底部彈出面板、清單左右滑動操作、iOS 轉場動畫，不用自己刻手勢 |
+| UI 元件 | **@ponywen0819/ui-kit** | 行動優先 React 介面元件與設計 token：底部彈出面板、清單左右滑動操作、淺／深色主題與安全區支援 |
 | 手機端儲存 | **Dexie.js**（IndexedDB 封裝） | 存放 server 資料的快取和離線待上傳佇列（outbox）；`liveQuery` 讓畫面自動更新 |
 | 離線與快取 | **vite-plugin-pwa**（Workbox） | 自動產生 Service Worker 和 manifest |
 | 圖表 | **Chart.js**（react-chartjs-2） | 輕量，觸控提示框可用 |
@@ -231,7 +231,7 @@ interface ReminderRule {
 ┌────────────────────────────────────────────┐
 │ iPhone 主畫面（Standalone PWA）              │
 │  ┌──────────────────────────────────────┐  │
-│  │ React + Ionic UI                     │  │
+│  │ React + @ponywen0819/ui-kit          │  │
 │  ├──────────────────────────────────────┤  │
 │  │ 業務邏輯（油耗、里程推估、提醒計算）     │  │
 │  ├──────────────────────────────────────┤  │
@@ -501,7 +501,7 @@ App 需要支援的網址路由：`/add/fuel`、`/add/maintenance`、`/add/expen
 ### 第一階段：MVP（可以開始日常使用）
 
 - [x] 專案建置：monorepo（web + server + shared）
-- [x] 前端：Vite + React + TS + Ionic + Dexie + vite-plugin-pwa
+- [x] 前端：Vite + React + TS + @ponywen0819/ui-kit + Dexie + vite-plugin-pwa
 - [x] Server：Hono + PostgreSQL，提供網頁檔案和 API（Docker）
 - [x] 同步引擎：outbox、push／pull、同步狀態顯示
 - [ ] 部署到自家主機，在 iPhone 上加入主畫面測試（Docker 與實機尚未驗證）

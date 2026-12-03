@@ -1,23 +1,5 @@
-import { useMemo, useRef, useState } from 'react';
-import {
-  IonContent,
-  IonHeader,
-  IonItem,
-  IonItemDivider,
-  IonItemGroup,
-  IonItemOption,
-  IonItemOptions,
-  IonItemSliding,
-  IonLabel,
-  IonList,
-  IonNote,
-  IonPage,
-  IonSegment,
-  IonSegmentButton,
-  IonTitle,
-  IonToolbar,
-  useIonActionSheet,
-} from '@ionic/react';
+import { useMemo, useState } from 'react';
+import { ListHeader, ListItem, Page, PageHeader, SegmentedControl, SwipeRow, useActionSheet } from '@ponywen0819/ui-kit';
 import { useHistory } from 'react-router-dom';
 import { useServices } from '../../app/services';
 import { useVehicleContext } from '../../app/vehicleContext';
@@ -63,12 +45,10 @@ function RecordItem(props: { row: RecordRow; desktop: boolean }) {
   const sheet = useFormSheet();
   const notify = useNotify();
   const history = useHistory();
-  const [present] = useIonActionSheet();
-  const sliding = useRef<HTMLIonItemSlidingElement>(null);
+  const present = useActionSheet();
 
   const edit = () => (desktop ? sheet.open(editRequest(row)) : history.push(`/records/${row.table}/${row.id}`));
   const duplicate = () => {
-    void sliding.current?.close();
     sheet.open(duplicateRequest(row));
   };
   const remove = () => {
@@ -85,46 +65,36 @@ function RecordItem(props: { row: RecordRow; desktop: boolean }) {
         { text: '取消', role: 'cancel' },
       ],
     });
-  const press = useLongPress(menu, { onClick: edit });
+  const { onClick: onPressClick, ...pressRest } = useLongPress(menu, { onClick: edit });
 
   return (
-    <IonItemSliding ref={sliding}>
-      <IonItemOptions side="start" onIonSwipe={duplicate}>
-        <IonItemOption color="primary" expandable onClick={duplicate}>
-          複製
-        </IonItemOption>
-      </IonItemOptions>
-      <IonItem button detail={false} className="press-item no-callout" {...press}>
-        <span slot="start" aria-hidden="true" style={{ fontSize: 22 }}>
-          {ICONS[row.table]}
-        </span>
-        <IonLabel>
-          <h3>{row.title}</h3>
-          <p>
-            {row.date.slice(5).replace('-', '/')}
-            {row.detail ? ` · ${row.detail}` : ''}
-          </p>
-        </IonLabel>
-        {row.cost !== undefined ? (
-          <IonNote slot="end" className="record-cost">
-            {formatMoney(row.cost)}
-          </IonNote>
-        ) : null}
-        {desktop ? (
-          <RowActions
-            actions={[
-              { label: '複製', onClick: duplicate },
-              { label: '刪除', onClick: remove, tone: 'danger' },
-            ]}
-          />
-        ) : null}
-      </IonItem>
-      <IonItemOptions side="end" onIonSwipe={remove}>
-        <IonItemOption color="danger" expandable onClick={remove}>
-          刪除
-        </IonItemOption>
-      </IonItemOptions>
-    </IonItemSliding>
+    <SwipeRow
+      start={{ label: '複製', tone: 'primary', onTrigger: duplicate, fullSwipe: true }}
+      end={{ label: '刪除', tone: 'danger', onTrigger: remove, fullSwipe: true }}
+    >
+      <ListItem
+        start={
+          <span aria-hidden="true" style={{ fontSize: 22 }}>
+            {ICONS[row.table]}
+          </span>
+        }
+        title={row.title}
+        subtitle={`${row.date.slice(5).replace('-', '/')}${row.detail ? ` · ${row.detail}` : ''}`}
+        end={row.cost !== undefined ? <span className="record-cost">{formatMoney(row.cost)}</span> : undefined}
+        trailing={
+          desktop ? (
+            <RowActions
+              actions={[
+                { label: '複製', onClick: duplicate },
+                { label: '刪除', onClick: remove, tone: 'danger' },
+              ]}
+            />
+          ) : undefined
+        }
+        onClick={onPressClick}
+        mainProps={{ ...pressRest, className: 'no-callout' }}
+      />
+    </SwipeRow>
   );
 }
 
@@ -138,46 +108,36 @@ export function RecordsPage() {
   );
 
   return (
-    <IonPage>
-      <IonHeader>
-        <IonToolbar>
-          <IonTitle>紀錄</IonTitle>
-        </IonToolbar>
-        <IonToolbar>
-          <IonSegment value={filter} onIonChange={(e) => setFilter((e.detail.value as RecordFilter) ?? 'all')}>
-            {SEGMENTS.map((s) => (
-              <IonSegmentButton key={s.value} value={s.value}>
-                <IonLabel>{s.label}</IonLabel>
-              </IonSegmentButton>
-            ))}
-          </IonSegment>
-        </IonToolbar>
-      </IonHeader>
-      <IonContent>
-        {groups.length === 0 ? (
-          <div className="empty">{hint('recordsEmpty', desktop)}</div>
-        ) : (
-          <IonList>
-            {groups.map((g) => (
-              <IonItemGroup key={g.month}>
-                <IonItemDivider sticky>
-                  <div className="month-header">
-                    <span>{g.label}</span>
-                    {g.total > 0 ? <span className="record-cost">{formatMoney(g.total)}</span> : null}
-                  </div>
-                </IonItemDivider>
-                {g.rows.map((row) => (
-                  <RecordItem key={`${row.table}-${row.id}`} row={row} desktop={desktop} />
-                ))}
-              </IonItemGroup>
-            ))}
-          </IonList>
-        )}
-        <div className="field-hint" style={{ margin: '12px 20px 32px', textAlign: 'center' }}>
-          {hint('records', desktop)}
-        </div>
-      </IonContent>
-    </IonPage>
+    <Page
+      header={
+        <PageHeader title="紀錄">
+          <SegmentedControl label="篩選紀錄類型" value={filter} options={SEGMENTS} onChange={setFilter} />
+        </PageHeader>
+      }
+    >
+      {groups.length === 0 ? (
+        <div className="empty">{hint('recordsEmpty', desktop)}</div>
+      ) : (
+        groups.map((g) => (
+          <div key={g.month}>
+            <ListHeader>
+              <div className="month-header">
+                <span>{g.label}</span>
+                {g.total > 0 ? <span className="record-cost">{formatMoney(g.total)}</span> : null}
+              </div>
+            </ListHeader>
+            <ul className="ui-list">
+              {g.rows.map((row) => (
+                <RecordItem key={`${row.table}-${row.id}`} row={row} desktop={desktop} />
+              ))}
+            </ul>
+          </div>
+        ))
+      )}
+      <div className="field-hint" style={{ margin: '12px 20px 32px', textAlign: 'center' }}>
+        {hint('records', desktop)}
+      </div>
+    </Page>
   );
 }
 

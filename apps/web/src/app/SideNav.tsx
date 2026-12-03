@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { IonIcon } from '@ionic/react';
+import { Icon } from '@ponywen0819/ui-kit';
 import { NAV_ITEMS, type NavKey } from './navigation';
 import type { AddKind } from './deepLink';
 
@@ -107,7 +107,7 @@ export function SideNav(props: SideNavProps) {
                 props.onNavigate(n.path);
               }}
             >
-              <IonIcon icon={n.icon} aria-hidden="true" />
+              <Icon name={n.icon} />
               <span>{n.label}</span>
               <kbd aria-hidden="true">G {n.shortcut.toUpperCase()}</kbd>
             </a>
