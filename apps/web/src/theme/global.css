@@ -66,12 +66,6 @@ select {
   transform: scale(0.97);
   opacity: 0.85;
 }
-ion-item.press-item {
-  transition: transform 80ms ease-out;
-}
-ion-item.press-item:active {
-  transform: scale(0.985);
-}
 
 /* Long-press targets: no iOS callout / text selection. */
 .no-callout {
@@ -114,12 +108,6 @@ ion-item.press-item:active {
   border-radius: 14px;
   margin: 8px 16px;
   padding: 16px;
-}
-
-ion-list.inset-list {
-  margin: 0 16px;
-  border-radius: 14px;
-  overflow: hidden;
 }
 
 .empty {
@@ -234,6 +222,34 @@ ion-list.inset-list {
   margin-top: 6px;
   height: 4px;
   border-radius: 2px;
+}
+.level-note {
+  font-size: 14px;
+  font-weight: 500;
+}
+.level-note.tone-danger {
+  color: var(--danger);
+}
+.level-note.tone-warning {
+  color: var(--warning);
+}
+.level-note.tone-success {
+  color: var(--success);
+}
+.level-note.tone-medium {
+  color: var(--muted);
+}
+.vehicle-icon {
+  color: var(--muted);
+}
+.vehicle-icon.active {
+  color: var(--primary);
+}
+.action-primary {
+  color: var(--primary);
+}
+.action-danger {
+  color: var(--danger);
 }
 
 /* ---------- sync chip ---------- */
@@ -802,7 +818,7 @@ kbd {
   opacity: 0;
   transition: opacity 120ms;
 }
-ion-item:hover .row-actions,
+.ui-item:hover .row-actions,
 .row-actions:focus-within {
   opacity: 1;
 }

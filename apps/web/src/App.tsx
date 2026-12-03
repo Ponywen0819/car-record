@@ -5,13 +5,12 @@ import {
   IonIcon,
   IonLabel,
   IonRouterOutlet,
-  IonSpinner,
   IonTabBar,
   IonTabButton,
   IonTabs,
 } from '@ionic/react';
 import { IonReactRouter } from '@ionic/react-router';
-import { OverlayProvider } from '@ponywen0819/ui-kit';
+import { OverlayProvider, Spinner } from '@ponywen0819/ui-kit';
 import { homeOutline, listOutline, settingsOutline, statsChartOutline } from 'ionicons/icons';
 import { ServicesProvider, type Services } from './app/services';
 import { VehicleSelectionProvider, VehicleStateProvider, useVehicleContext, useVehicleSelection } from './app/vehicleContext';
@@ -35,7 +34,7 @@ import { OnboardingPage } from './features/onboarding/OnboardingPage';
 function Splash() {
   return (
     <div className="splash">
-      <IonSpinner />
+      <Spinner />
     </div>
   );
 }

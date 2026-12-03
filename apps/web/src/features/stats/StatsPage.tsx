@@ -6,10 +6,10 @@ import {
   IonPage,
   IonSegment,
   IonSegmentButton,
-  IonSpinner,
   IonTitle,
   IonToolbar,
 } from '@ionic/react';
+import { Spinner } from '@ponywen0819/ui-kit';
 import { useVehicleContext } from '../../app/vehicleContext';
 import { buildStats, swipeDirection, type StatsPeriod } from './statsModel';
 import { useIsDesktop } from '../../hooks/useMediaQuery';
@@ -63,7 +63,7 @@ export function StatsPage() {
           <Suspense
             fallback={
               <div className="empty">
-                <IonSpinner />
+                <Spinner />
               </div>
             }
           >

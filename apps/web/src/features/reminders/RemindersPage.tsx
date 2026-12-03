@@ -4,7 +4,6 @@ import {
   IonButtons,
   IonContent,
   IonHeader,
-  IonList,
   IonPage,
   IonTitle,
   IonToolbar,
@@ -46,11 +45,11 @@ export function RemindersPage() {
           </button>
         </div>
         {state.reminders.length > 0 ? (
-          <IonList className="inset-list">
+          <ul className="ui-list ui-list-inset">
             {state.reminders.map((s) => (
               <ReminderItem key={s.rule.id} status={s} />
             ))}
-          </IonList>
+          </ul>
         ) : (
           <div className="card empty">沒有啟用的提醒規則。</div>
         )}
@@ -62,11 +61,11 @@ export function RemindersPage() {
           </button>
         </div>
         {state.deadlines.length > 0 ? (
-          <IonList className="inset-list">
+          <ul className="ui-list ui-list-inset">
             {state.deadlines.map((d) => (
               <DeadlineItem key={d.deadline.id} status={d} />
             ))}
-          </IonList>
+          </ul>
         ) : (
           <div className="card empty">尚未設定到期提醒。</div>
         )}

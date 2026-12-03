@@ -3,7 +3,6 @@ import {
   IonButtons,
   IonContent,
   IonHeader,
-  IonList,
   IonPage,
   IonRefresher,
   IonRefresherContent,
@@ -142,11 +141,11 @@ export function HomePage() {
         <Link to="/reminders">全部</Link>
       </div>
       {shownReminders.length > 0 ? (
-        <IonList className="inset-list">
+        <ul className="ui-list ui-list-inset">
           {shownReminders.map((s) => (
             <ReminderItem key={s.rule.id} status={s} />
           ))}
-        </IonList>
+        </ul>
       ) : (
         <div className="card empty">
           還沒有提醒規則。
@@ -176,11 +175,11 @@ export function HomePage() {
         </button>
       </div>
       {deadlines.length > 0 ? (
-        <IonList className="inset-list">
+        <ul className="ui-list ui-list-inset">
           {deadlines.map((d) => (
             <DeadlineItem key={d.deadline.id} status={d} />
           ))}
-        </IonList>
+        </ul>
       ) : (
         <div className="card empty">保險、驗車、牌照稅等到期日可以加在這裡。</div>
       )}
