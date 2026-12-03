@@ -2,7 +2,7 @@ import { EXPENSE_CATEGORIES } from '@car-record/shared';
 import type { FormProps } from '../../app/formRequest';
 import { useServices } from '../../app/services';
 import { useVehicleContext } from '../../app/vehicleContext';
-import { ChipSelect } from '../../components/ChipSelect';
+import { ChipSelect } from '@ponywen0819/ui-kit';
 import { FormLayout, MoreFieldsButton, SwitchRow } from '../../components/FormLayout';
 import { NumberInput, TextArea, TextInput } from '../../components/NumberInput';
 import { ReceiptScanButton } from '../forms/ReceiptScanButton';
@@ -54,6 +54,7 @@ export function ExpenseForm(props: FormProps<Extract<FormProps['request'], { kin
       <div className="field">
         <span className="field-label">分類</span>
         <ChipSelect
+          label="分類"
           options={EXPENSE_CATEGORIES.map((c) => ({ value: c.key, label: c.label }))}
           selected={[values.category]}
           onToggle={(c) => setField('category', c)}

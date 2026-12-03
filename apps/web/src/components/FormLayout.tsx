@@ -91,7 +91,7 @@ export function SwitchRow(props: { label: string; checked: boolean; onChange: (v
     <label className="switch-row">
       <span>
         {props.label}
-        {props.hint ? <span className="field-hint" style={{ display: 'block' }}>{props.hint}</span> : null}
+        {props.hint ? <span className="ui-field-hint" style={{ display: 'block' }}>{props.hint}</span> : null}
       </span>
       <Switch checked={props.checked} onChange={props.onChange} label={props.label} />
     </label>

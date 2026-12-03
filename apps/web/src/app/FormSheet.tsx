@@ -27,6 +27,7 @@ export function useFormSheet(): FormSheetApi {
  */
 export function FormSheetProvider(props: { children: ReactNode; initialRequest?: FormRequest | null }) {
   const [request, setRequest] = useState<FormRequest | null>(props.initialRequest ?? null);
+  const [visible, setVisible] = useState(() => props.initialRequest != null);
   const [openCount, setOpenCount] = useState(0);
   // A deep-link request opens on first render, so read the width directly here.
   const [expanded, setExpanded] = useState(() => sheetPresentation(isDesktopNow()).startExpanded);
@@ -41,11 +42,12 @@ export function FormSheetProvider(props: { children: ReactNode; initialRequest?:
     setExpanded(startExpanded.current);
     setOpenCount((n) => n + 1);
     setRequest(r);
+    setVisible(true);
   }, []);
 
   const closeNow = useCallback(() => {
     dirty.current = false;
-    setRequest(null);
+    setVisible(false);
   }, []);
 
   const canClose = useCallback(() => guard(dirty.current), [guard]);
@@ -72,7 +74,7 @@ export function FormSheetProvider(props: { children: ReactNode; initialRequest?:
     <FormSheetContext.Provider value={api}>
       {props.children}
       <Sheet
-        open={request !== null}
+        open={visible}
         labelledBy={FORM_TITLE_ID}
         presentation={desktop ? 'dialog' : 'sheet'}
         detent={expanded ? 'full' : 'large'}

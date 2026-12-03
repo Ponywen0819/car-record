@@ -2,7 +2,7 @@ import { useMemo } from 'react';
 import type { FormProps } from '../../app/formRequest';
 import { useServices } from '../../app/services';
 import { useVehicleContext } from '../../app/vehicleContext';
-import { ChipSelect } from '../../components/ChipSelect';
+import { ChipSelect } from '@ponywen0819/ui-kit';
 import { FormLayout, MoreFieldsButton, SwitchRow } from '../../components/FormLayout';
 import { NumberInput, TextArea, TextInput } from '../../components/NumberInput';
 import { formatKm } from '../../lib/format';
@@ -132,6 +132,7 @@ export function FuelForm(props: FormProps<Extract<FormProps['request'], { kind: 
         <div className="field">
           <span className="field-label">油品</span>
           <ChipSelect
+            label="油品"
             options={GRADES.map((g) => ({ value: g, label: g }))}
             selected={values.grade ? [values.grade] : []}
             onToggle={(g) => setField('grade', values.grade === g ? '' : g)}

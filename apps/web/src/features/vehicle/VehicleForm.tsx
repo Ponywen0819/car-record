@@ -2,7 +2,7 @@ import type { ReactNode } from 'react';
 import { FUEL_TYPES, FUEL_TYPE_LABELS, type Vehicle } from '@car-record/shared';
 import type { FormChrome } from '../../app/formRequest';
 import { useServices } from '../../app/services';
-import { ChipSelect } from '../../components/ChipSelect';
+import { ChipSelect } from '@ponywen0819/ui-kit';
 import { FormLayout, MoreFieldsButton } from '../../components/FormLayout';
 import { NumberInput, TextInput } from '../../components/NumberInput';
 import { useFormChrome } from '../forms/useFormChrome';
@@ -42,6 +42,7 @@ export function VehicleForm(props: VehicleFormProps) {
       <div className="field">
         <span className="field-label">燃料類型</span>
         <ChipSelect
+          label="燃料類型"
           options={FUEL_TYPES.map((f) => ({ value: f, label: FUEL_TYPE_LABELS[f] }))}
           selected={[values.fuelType]}
           onToggle={(f) => setField('fuelType', f)}

@@ -176,7 +176,7 @@ function SyncSection() {
         <li style={{ padding: '0 16px 12px' }}>
           <div className="button-row">
             <input
-              className="input"
+              className="ui-input"
               type="password"
               autoComplete="off"
               aria-label="API Token"

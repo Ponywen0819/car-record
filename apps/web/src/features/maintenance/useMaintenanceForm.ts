@@ -8,7 +8,7 @@ import {
 import { dueItemKeys, lastValue, type ReceiptInvoiceFill, type ReminderStatus } from '../../domain';
 import { saveRecord, type Draft } from '../../db/repository';
 import { compact, formatInputNumber, isBlank } from '../../lib/format';
-import type { ChipOption } from '../../components/ChipSelect';
+import type { ChipOption } from '@ponywen0819/ui-kit';
 import {
   DATE_RE,
   readNumber,
