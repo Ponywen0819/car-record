@@ -1,15 +1,5 @@
 import { useMemo, useState } from 'react';
-import {
-  IonContent,
-  IonHeader,
-  IonLabel,
-  IonPage,
-  IonSegment,
-  IonSegmentButton,
-  IonTitle,
-  IonToolbar,
-} from '@ionic/react';
-import { ListHeader, ListItem, SwipeRow, useActionSheet } from '@ponywen0819/ui-kit';
+import { ListHeader, ListItem, Page, PageHeader, SegmentedControl, SwipeRow, useActionSheet } from '@ponywen0819/ui-kit';
 import { useHistory } from 'react-router-dom';
 import { useServices } from '../../app/services';
 import { useVehicleContext } from '../../app/vehicleContext';
@@ -118,46 +108,36 @@ export function RecordsPage() {
   );
 
   return (
-    <IonPage>
-      <IonHeader>
-        <IonToolbar>
-          <IonTitle>紀錄</IonTitle>
-        </IonToolbar>
-        <IonToolbar>
-          <IonSegment value={filter} onIonChange={(e) => setFilter((e.detail.value as RecordFilter) ?? 'all')}>
-            {SEGMENTS.map((s) => (
-              <IonSegmentButton key={s.value} value={s.value}>
-                <IonLabel>{s.label}</IonLabel>
-              </IonSegmentButton>
-            ))}
-          </IonSegment>
-        </IonToolbar>
-      </IonHeader>
-      <IonContent>
-        {groups.length === 0 ? (
-          <div className="empty">{hint('recordsEmpty', desktop)}</div>
-        ) : (
-          groups.map((g) => (
-            <div key={g.month}>
-              <ListHeader>
-                <div className="month-header">
-                  <span>{g.label}</span>
-                  {g.total > 0 ? <span className="record-cost">{formatMoney(g.total)}</span> : null}
-                </div>
-              </ListHeader>
-              <ul className="ui-list">
-                {g.rows.map((row) => (
-                  <RecordItem key={`${row.table}-${row.id}`} row={row} desktop={desktop} />
-                ))}
-              </ul>
-            </div>
-          ))
-        )}
-        <div className="field-hint" style={{ margin: '12px 20px 32px', textAlign: 'center' }}>
-          {hint('records', desktop)}
-        </div>
-      </IonContent>
-    </IonPage>
+    <Page
+      header={
+        <PageHeader title="紀錄">
+          <SegmentedControl label="篩選紀錄類型" value={filter} options={SEGMENTS} onChange={setFilter} />
+        </PageHeader>
+      }
+    >
+      {groups.length === 0 ? (
+        <div className="empty">{hint('recordsEmpty', desktop)}</div>
+      ) : (
+        groups.map((g) => (
+          <div key={g.month}>
+            <ListHeader>
+              <div className="month-header">
+                <span>{g.label}</span>
+                {g.total > 0 ? <span className="record-cost">{formatMoney(g.total)}</span> : null}
+              </div>
+            </ListHeader>
+            <ul className="ui-list">
+              {g.rows.map((row) => (
+                <RecordItem key={`${row.table}-${row.id}`} row={row} desktop={desktop} />
+              ))}
+            </ul>
+          </div>
+        ))
+      )}
+      <div className="field-hint" style={{ margin: '12px 20px 32px', textAlign: 'center' }}>
+        {hint('records', desktop)}
+      </div>
+    </Page>
   );
 }
 

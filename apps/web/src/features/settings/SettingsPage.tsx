@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { IonContent, IonHeader, IonPage, IonTitle, IonToolbar } from '@ionic/react';
-import { Icon, ListItem, SwipeRow, Switch, useActionSheet } from '@ponywen0819/ui-kit';
+import { Icon, ListItem, Page, PageHeader, SwipeRow, Switch, ThemeSelect, useActionSheet } from '@ponywen0819/ui-kit';
 import { FUEL_TYPE_LABELS, type Deadline, type ReminderRule, type Vehicle } from '@car-record/shared';
 import pkg from '../../../package.json';
 import { useServices, useSyncStatus } from '../../app/services';
@@ -232,14 +231,8 @@ export function SettingsPage() {
     });
 
   return (
-    <IonPage>
-      <IonHeader>
-        <IonToolbar>
-          <IonTitle>設定</IonTitle>
-        </IonToolbar>
-      </IonHeader>
-      <IonContent>
-        <div className="section-title">
+    <Page header={<PageHeader title="設定" />}>
+      <div className="section-title">
           <span>車輛</span>
           <button type="button" onClick={() => sheet.open({ kind: 'vehicle' })}>
             新增車輛
@@ -314,13 +307,19 @@ export function SettingsPage() {
         <SyncSection />
 
         <div className="section-title">
+          <span>外觀</span>
+        </div>
+        <ul className="ui-list ui-list-inset">
+          <ListItem title="配色" trailing={<ThemeSelect />} />
+        </ul>
+
+        <div className="section-title">
           <span>關於</span>
         </div>
         <ul className="ui-list ui-list-inset">
           <ListItem title="版本" end={`v${pkg.version}`} />
         </ul>
         <div style={{ height: 32 }} />
-      </IonContent>
-    </IonPage>
+    </Page>
   );
 }

@@ -1,6 +1,5 @@
 import { useEffect } from 'react';
-import { IonPage, useIonRouter } from '@ionic/react';
-import type { RouteComponentProps } from 'react-router-dom';
+import { useHistory, type RouteComponentProps } from 'react-router-dom';
 import { useFormSheet } from './FormSheet';
 import { parseAddPath } from './deepLink';
 
@@ -11,12 +10,12 @@ import { parseAddPath } from './deepLink';
  */
 export function AddRoute(props: RouteComponentProps<{ kind: string }>) {
   const sheet = useFormSheet();
-  const router = useIonRouter();
+  const history = useHistory();
   const kind = parseAddPath(props.match.url);
   useEffect(() => {
     if (kind) sheet.open({ kind });
-    router.push('/home', 'none', 'replace');
+    history.replace('/home');
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [kind]);
-  return <IonPage />;
+  return null;
 }

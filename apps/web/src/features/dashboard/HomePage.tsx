@@ -1,14 +1,5 @@
 import { useRef } from 'react';
-import {
-  IonButtons,
-  IonContent,
-  IonHeader,
-  IonPage,
-  IonRefresher,
-  IonRefresherContent,
-  IonTitle,
-  IonToolbar,
-} from '@ionic/react';
+import { Page, PageHeader } from '@ponywen0819/ui-kit';
 import { Link } from 'react-router-dom';
 import { useServices, useSyncStatus } from '../../app/services';
 import { useVehicleContext, useVehicleSelection } from '../../app/vehicleContext';
@@ -197,49 +188,39 @@ export function HomePage() {
   );
 
   return (
-    <IonPage className="page-wide">
-      <IonHeader>
-        <IonToolbar>
-          <IonTitle>首頁</IonTitle>
-          {/* desktop: the sync chip lives in the side nav */}
-          {desktop ? null : (
-            <IonButtons slot="end" style={{ paddingRight: 8 }}>
-              <SyncChip status={status} onTap={() => void engine.syncNow()} />
-            </IonButtons>
-          )}
-        </IonToolbar>
-      </IonHeader>
-      <IonContent>
-        <IonRefresher
-          slot="fixed"
-          onIonRefresh={(e) => {
-            void engine.syncNow().finally(() => e.detail.complete());
-          }}
-        >
-          <IonRefresherContent />
-        </IonRefresher>
-
-        {desktop ? (
-          <div className="home-columns">
-            <div>
-              <VehicleCard />
-              {economy}
-            </div>
-            <div>
-              {reminders}
-              {deadlineSection}
-            </div>
-          </div>
-        ) : (
-          <>
+    <Page
+      className="page-wide"
+      onRefresh={async () => {
+        await engine.syncNow();
+      }}
+      header={
+        <PageHeader
+          title="首頁"
+          // desktop: the sync chip lives in the side nav
+          end={desktop ? null : <SyncChip status={status} onTap={() => void engine.syncNow()} />}
+        />
+      }
+    >
+      {desktop ? (
+        <div className="home-columns">
+          <div>
             <VehicleCard />
+            {economy}
+          </div>
+          <div>
             {reminders}
             {deadlineSection}
-            {economy}
-          </>
-        )}
-        <div style={{ height: 24 }} />
-      </IonContent>
-    </IonPage>
+          </div>
+        </div>
+      ) : (
+        <>
+          <VehicleCard />
+          {reminders}
+          {deadlineSection}
+          {economy}
+        </>
+      )}
+      <div style={{ height: 24 }} />
+    </Page>
   );
 }

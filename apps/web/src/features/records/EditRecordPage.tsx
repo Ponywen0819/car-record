@@ -1,25 +1,17 @@
 import { useCallback } from 'react';
-import {
-  IonBackButton,
-  IonButtons,
-  IonContent,
-  IonHeader,
-  IonPage,
-  IonTitle,
-  IonToolbar,
-  useIonRouter,
-} from '@ionic/react';
+import { BackButton, Page, PageHeader } from '@ponywen0819/ui-kit';
 import type { RouteComponentProps } from 'react-router-dom';
 import { useVehicleContext } from '../../app/vehicleContext';
 import { FormHost } from '../../app/FormHost';
 import type { FormRequest } from '../../app/formRequest';
+import { useGoBack } from '../../app/useGoBack';
 import type { RecordTable } from './recordsModel';
 
 /** /records/:table/:id — full-page edit of a fuel / maintenance / expense record. */
 export function EditRecordPage(props: RouteComponentProps<{ table: string; id: string }>) {
   const { table, id } = props.match.params;
   const { data } = useVehicleContext();
-  const router = useIonRouter();
+  const goBack = useGoBack('/records');
 
   const request: FormRequest | null = (() => {
     switch (table as RecordTable) {
@@ -40,15 +32,11 @@ export function EditRecordPage(props: RouteComponentProps<{ table: string; id: s
     }
   })();
 
-  const onClose = useCallback(() => {
-    if (router.canGoBack()) router.goBack();
-    else router.push('/records', 'back', 'replace');
-  }, [router]);
   const noop = useCallback(() => {}, []);
 
-  return (
-    <IonPage>
-      {request ? (
+  if (request) {
+    return (
+      <div className="ui-app-page">
         <FormHost
           key={`${table}-${id}`}
           request={request}
@@ -56,23 +44,15 @@ export function EditRecordPage(props: RouteComponentProps<{ table: string; id: s
           expanded
           onExpand={noop}
           onDirtyChange={noop}
-          onClose={onClose}
+          onClose={goBack}
         />
-      ) : (
-        <>
-          <IonHeader>
-            <IonToolbar>
-              <IonButtons slot="start">
-                <IonBackButton defaultHref="/records" text="返回" />
-              </IonButtons>
-              <IonTitle>紀錄</IonTitle>
-            </IonToolbar>
-          </IonHeader>
-          <IonContent>
-            <div className="empty">找不到這筆紀錄（可能已刪除，或屬於其他車輛）。</div>
-          </IonContent>
-        </>
-      )}
-    </IonPage>
+      </div>
+    );
+  }
+
+  return (
+    <Page header={<PageHeader title="紀錄" start={<BackButton label="返回" onClick={goBack} />} />}>
+      <div className="empty">找不到這筆紀錄（可能已刪除，或屬於其他車輛）。</div>
+    </Page>
   );
 }
