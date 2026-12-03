@@ -68,6 +68,29 @@ describe('FormSheetProvider', () => {
     await waitFor(() => expect(screen.queryByRole('dialog', { name: '記加油' })).not.toBeInTheDocument());
   });
 
+  it('the form stays in the sheet while it slides out (no blank sheet)', async () => {
+    setup();
+    await userEvent.click(screen.getByRole('button', { name: 'open' }));
+    await userEvent.click(screen.getByRole('button', { name: '儲存' }));
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    const closing = document.querySelector('[data-state="closing"]');
+    expect(closing).not.toBeNull();
+    expect(closing).toHaveTextContent('記加油');
+    await waitFor(() => expect(document.querySelector('[data-state="closing"]')).toBeNull());
+  });
+
+  it('opening again after closing shows a fresh form', async () => {
+    setup();
+    await userEvent.click(screen.getByRole('button', { name: 'open' }));
+    await userEvent.click(screen.getByRole('button', { name: 'edit a field' }));
+    await userEvent.click(screen.getByRole('button', { name: '儲存' }));
+    await userEvent.click(screen.getByRole('button', { name: 'open' }));
+    // the form was dirty before saving; the new one is clean, so 取消 closes at once
+    await userEvent.click(screen.getByRole('button', { name: '取消' }));
+    expect(screen.queryByRole('button', { name: '捨棄' })).not.toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: '記加油' })).not.toBeInTheDocument());
+  });
+
   it('saving closes without asking even when the form was dirty', async () => {
     setup();
     await userEvent.click(screen.getByRole('button', { name: 'open' }));

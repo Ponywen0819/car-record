@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { Icon } from '@ponywen0819/ui-kit';
+import type { ReactNode } from 'react';
+import { buttonClass, MenuButton, SideNav as KitSideNav, SideNavLink } from '@ponywen0819/ui-kit';
 import { NAV_ITEMS, type NavKey } from './navigation';
 import type { AddKind } from './deepLink';
 
@@ -17,105 +17,67 @@ export interface SideNavProps {
 
 /** Desktop navigation column (≥ 992px), replacing the phone's bottom tab bar. */
 export function SideNav(props: SideNavProps) {
-  const [menuOpen, setMenuOpen] = useState(false);
-  const addRef = useRef<HTMLDivElement>(null);
   const current = props.vehicles.find((v) => v.id === props.currentId);
 
-  useEffect(() => {
-    if (!menuOpen) return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setMenuOpen(false);
-    };
-    const onDown = (e: PointerEvent) => {
-      if (!addRef.current?.contains(e.target as Node)) setMenuOpen(false);
-    };
-    document.addEventListener('keydown', onKey);
-    document.addEventListener('pointerdown', onDown);
-    return () => {
-      document.removeEventListener('keydown', onKey);
-      document.removeEventListener('pointerdown', onDown);
-    };
-  }, [menuOpen]);
-
-  const add = (kind: AddKind) => {
-    setMenuOpen(false);
-    props.onAdd(kind);
-  };
-
-  const kinds: { kind: AddKind; label: string; key?: string }[] = [
-    { kind: 'fuel', label: props.ev ? '⚡ 充電' : '⛽ 加油', key: 'N' },
-    { kind: 'maintenance', label: '🔧 保養維修' },
-    { kind: 'expense', label: '🧾 其他費用' },
+  const addItems = [
+    { label: props.ev ? '⚡ 充電' : '⛽ 加油', shortcut: 'N', onSelect: () => props.onAdd('fuel') },
+    { label: '🔧 保養維修', onSelect: () => props.onAdd('maintenance') },
+    { label: '🧾 其他費用', onSelect: () => props.onAdd('expense') },
   ];
 
   return (
-    <nav className="side-nav" aria-label="主要導覽">
-      <div className="side-nav-brand">車輛記錄</div>
+    <KitSideNav
+      label="主要導覽"
+      header={
+        <>
+          <div className="side-nav-brand">車輛記錄</div>
 
-      <div className="side-nav-vehicle">
-        {props.vehicles.length > 1 ? (
-          <select
-            className="input"
-            aria-label="目前車輛"
-            value={props.currentId}
-            onChange={(e) => props.onSelectVehicle(e.target.value)}
-          >
-            {props.vehicles.map((v) => (
-              <option key={v.id} value={v.id}>
-                {v.name}
-              </option>
-            ))}
-          </select>
-        ) : (
-          <span className="side-nav-vehicle-name">{current?.name}</span>
-        )}
-      </div>
-
-      <div className="side-nav-add" ref={addRef}>
-        <button
-          type="button"
-          className="side-nav-add-button"
-          aria-haspopup="menu"
-          aria-expanded={menuOpen}
-          title="新增紀錄（N：直接記加油）"
-          onClick={() => setMenuOpen((o) => !o)}
-        >
-          ＋ 新增紀錄
-        </button>
-        {menuOpen ? (
-          <div className="side-nav-menu" role="menu" aria-label="新增紀錄">
-            {kinds.map((k) => (
-              <button key={k.kind} type="button" role="menuitem" onClick={() => add(k.kind)}>
-                <span>{k.label}</span>
-                {k.key ? <kbd>{k.key}</kbd> : null}
-              </button>
-            ))}
+          <div className="side-nav-vehicle">
+            {props.vehicles.length > 1 ? (
+              <select
+                className="ui-input"
+                aria-label="目前車輛"
+                value={props.currentId}
+                onChange={(e) => props.onSelectVehicle(e.target.value)}
+              >
+                {props.vehicles.map((v) => (
+                  <option key={v.id} value={v.id}>
+                    {v.name}
+                  </option>
+                ))}
+              </select>
+            ) : (
+              <span className="side-nav-vehicle-name">{current?.name}</span>
+            )}
           </div>
-        ) : null}
-      </div>
 
-      <ul className="side-nav-links">
-        {NAV_ITEMS.map((n) => (
-          <li key={n.key}>
-            <a
-              href={n.path}
-              aria-current={props.active === n.key ? 'page' : undefined}
-              title={`${n.label}（G ${n.shortcut.toUpperCase()}）`}
-              onClick={(e) => {
-                if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey) return;
-                e.preventDefault();
-                props.onNavigate(n.path);
-              }}
+          <div className="side-nav-add">
+            <MenuButton
+              label="新增紀錄"
+              items={addItems}
+              buttonClassName={buttonClass('primary', { block: true })}
+              title="新增紀錄（N：直接記加油）"
             >
-              <Icon name={n.icon} />
-              <span>{n.label}</span>
-              <kbd aria-hidden="true">G {n.shortcut.toUpperCase()}</kbd>
-            </a>
-          </li>
-        ))}
-      </ul>
-
-      {props.footer ? <div className="side-nav-footer">{props.footer}</div> : null}
-    </nav>
+              ＋ 新增紀錄
+            </MenuButton>
+          </div>
+        </>
+      }
+      footer={props.footer}
+    >
+      {NAV_ITEMS.map((n) => (
+        <SideNavLink
+          key={n.key}
+          href={n.path}
+          icon={n.icon}
+          current={props.active === n.key}
+          shortcut={`G ${n.shortcut.toUpperCase()}`}
+          title={`${n.label}（G ${n.shortcut.toUpperCase()}）`}
+          onNavigate={props.onNavigate}
+        >
+          {n.label}
+        </SideNavLink>
+      ))}
+    </KitSideNav>
   );
 }

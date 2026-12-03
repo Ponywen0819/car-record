@@ -147,11 +147,11 @@ export function HomePage() {
         </div>
       )}
       {urgent.length === 0 && state.reminders.length > 0 ? (
-        <div className="field-hint" style={{ margin: '6px 20px' }}>
+        <div className="ui-field-hint" style={{ margin: '6px 20px' }}>
           👍 目前沒有快到期的保養
         </div>
       ) : null}
-      <div className="field-hint" style={{ margin: '6px 20px' }}>
+      <div className="ui-field-hint" style={{ margin: '6px 20px' }}>
         {hint('reminders', desktop)}
       </div>
     </>

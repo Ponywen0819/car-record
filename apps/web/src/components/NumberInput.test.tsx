@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen } from '@testing-library/react';
-import { NumberInput } from './NumberInput';
+import { NumberInput, TextArea, TextInput } from './NumberInput';
 
 describe('<NumberInput>', () => {
   it('is a text input with the decimal keyboard (not type=number)', () => {
@@ -30,5 +30,27 @@ describe('<NumberInput>', () => {
     rerender(<NumberInput label="油量" value="" onChange={onChange} suffix="L" hint="自動計算" error="請輸入油量" />);
     expect(screen.getByRole('alert')).toHaveTextContent('請輸入油量');
     expect(screen.queryByText('自動計算')).toBeNull();
+  });
+
+  it('the unit is announced with the field (kit Field suffix)', () => {
+    render(<NumberInput label="油量" value="" onChange={() => {}} suffix="L" />);
+    const input = screen.getByLabelText('油量');
+    expect(screen.getByText('L')).toHaveClass('ui-field-suffix');
+    expect(input).toHaveAccessibleDescription(/L/);
+  });
+
+  it('text, date and multi-line inputs use the kit input styles', () => {
+    render(
+      <>
+        <TextInput label="名稱" value="" onChange={() => {}} />
+        <TextInput label="日期" type="date" value="2026-12-03" onChange={() => {}} />
+        <TextArea label="備註" value="" onChange={() => {}} />
+      </>,
+    );
+    expect(screen.getByLabelText('名稱')).toHaveClass('ui-input');
+    expect(screen.getByLabelText('日期')).toHaveClass('ui-input');
+    const note = screen.getByLabelText('備註');
+    expect(note.tagName).toBe('TEXTAREA');
+    expect(note).toHaveClass('ui-input');
   });
 });

@@ -14,7 +14,7 @@
   },
   "dependencies": {
     "@car-record/shared": "workspace:*",
-    "@ponywen0819/ui-kit": "https://github.com/Ponywen0819/ui-kit/releases/download/v0.3.0/ponywen0819-ui-kit-0.3.0.tgz",
+    "@ponywen0819/ui-kit": "https://github.com/Ponywen0819/ui-kit/releases/download/v0.4.0/ponywen0819-ui-kit-0.4.0.tgz",
     "chart.js": "^4.6.1",
     "date-fns": "^4.4.0",
     "dexie": "^4.4.7",

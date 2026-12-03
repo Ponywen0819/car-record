@@ -1,37 +1,7 @@
-import { useId } from 'react';
 import type React from 'react';
+import { Field } from '@ponywen0819/ui-kit';
 
 type EnterKeyHint = 'enter' | 'done' | 'go' | 'next' | 'previous' | 'search' | 'send';
-
-export interface FieldShellProps {
-  label: string;
-  hint?: string;
-  error?: string | null;
-  suffix?: string;
-  children: (id: string) => React.ReactNode;
-}
-
-/** Label + control + hint/error, stacked; used by all form fields. */
-export function FieldShell(props: FieldShellProps) {
-  const id = useId();
-  return (
-    <div className={`field${props.error ? ' has-error' : ''}`}>
-      <label className="field-label" htmlFor={id}>
-        {props.label}
-      </label>
-      <div className="field-control">
-        {props.children(id)}
-        {props.suffix ? <span className="field-suffix">{props.suffix}</span> : null}
-      </div>
-      {props.hint && !props.error ? <div className="field-hint">{props.hint}</div> : null}
-      {props.error ? (
-        <div className="field-error" role="alert">
-          {props.error}
-        </div>
-      ) : null}
-    </div>
-  );
-}
 
 export interface NumberInputProps {
   label: string;
@@ -62,12 +32,17 @@ function selectAll(el: HTMLInputElement) {
 /** Native text input with the decimal keypad (SPEC §5.3: better than type=number on iOS). */
 export function NumberInput(props: NumberInputProps) {
   return (
-    <FieldShell label={props.label} hint={props.hint} error={props.error} suffix={props.suffix}>
-      {(id) => (
+    <Field
+      label={props.label}
+      hint={props.error ? undefined : props.hint}
+      error={props.error ?? undefined}
+      suffix={props.suffix}
+    >
+      {(p) => (
         <input
-          id={id}
+          {...p}
           ref={props.inputRef}
-          className={`input ${props.className ?? ''}`}
+          className={props.className ? `ui-input ${props.className}` : 'ui-input'}
           type="text"
           inputMode={props.inputMode ?? 'decimal'}
           enterKeyHint={props.enterKeyHint}
@@ -77,7 +52,6 @@ export function NumberInput(props: NumberInputProps) {
           autoFocus={props.autoFocus}
           placeholder={props.placeholder}
           value={props.value}
-          aria-invalid={props.error ? true : undefined}
           onChange={(e) => props.onChange(e.target.value)}
           onFocus={(e) => {
             if (!props.selectOnFocus) return;
@@ -96,7 +70,7 @@ export function NumberInput(props: NumberInputProps) {
           }}
         />
       )}
-    </FieldShell>
+    </Field>
   );
 }
 
@@ -117,11 +91,11 @@ export interface TextInputProps {
 
 export function TextInput(props: TextInputProps) {
   return (
-    <FieldShell label={props.label} hint={props.hint} error={props.error}>
-      {(id) => (
+    <Field label={props.label} hint={props.error ? undefined : props.hint} error={props.error ?? undefined}>
+      {(p) => (
         <input
-          id={id}
-          className="input"
+          {...p}
+          className="ui-input"
           type={props.type ?? 'text'}
           enterKeyHint={props.enterKeyHint}
           placeholder={props.placeholder}
@@ -129,7 +103,6 @@ export function TextInput(props: TextInputProps) {
           list={props.list}
           autoCapitalize={props.autoCapitalize}
           required={props.required}
-          aria-invalid={props.error ? true : undefined}
           onChange={(e) => props.onChange(e.target.value)}
           onKeyDown={(e) => {
             if (e.key === 'Enter' && props.onEnter) {
@@ -139,23 +112,23 @@ export function TextInput(props: TextInputProps) {
           }}
         />
       )}
-    </FieldShell>
+    </Field>
   );
 }
 
 export function TextArea(props: { label: string; value: string; onChange: (v: string) => void; placeholder?: string }) {
   return (
-    <FieldShell label={props.label}>
-      {(id) => (
+    <Field label={props.label}>
+      {(p) => (
         <textarea
-          id={id}
-          className="input textarea"
+          {...p}
+          className="ui-input"
           rows={2}
           placeholder={props.placeholder}
           value={props.value}
           onChange={(e) => props.onChange(e.target.value)}
         />
       )}
-    </FieldShell>
+    </Field>
   );
 }

@@ -56,7 +56,7 @@ export function RemindersPage() {
       ) : (
         <div className="card empty">尚未設定到期提醒。</div>
       )}
-      <div className="field-hint" style={{ margin: '12px 20px 32px' }}>
+      <div className="ui-field-hint" style={{ margin: '12px 20px 32px' }}>
         iPhone 網頁 App 無法在關閉時跳出通知：可用右上角「加入行事曆」把到期日匯出成 .ics，由行事曆負責提醒。
       </div>
     </Page>

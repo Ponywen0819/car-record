@@ -1,4 +1,4 @@
-import { useActionSheet } from '@ponywen0819/ui-kit';
+import { TabBarAction, useActionSheet } from '@ponywen0819/ui-kit';
 import { useFormSheet } from './FormSheet';
 import { useLongPress } from '../hooks/useLongPress';
 import { useVehicleContext } from './vehicleContext';
@@ -24,10 +24,8 @@ export function AddTabButton() {
   const handlers = useLongPress(() => sheet.open({ kind: 'fuel' }), { onClick: openMenu, delay: 450 });
 
   return (
-    <button type="button" className="add-tab-button no-callout" aria-label="新增紀錄（長按直接記加油）" {...handlers}>
-      <span className="add-circle" aria-hidden="true">
-        ＋
-      </span>
-    </button>
+    <TabBarAction label="新增紀錄（長按直接記加油）" className="no-callout" {...handlers}>
+      ＋
+    </TabBarAction>
   );
 }

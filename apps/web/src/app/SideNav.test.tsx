@@ -91,4 +91,37 @@ describe('<SideNav>', () => {
     renderNav({ footer: <span>✓ 已同步</span> });
     expect(screen.getByText('✓ 已同步')).toBeInTheDocument();
   });
+
+  it('the add menu works from the keyboard and gives focus back', async () => {
+    const p = renderNav();
+    const add = screen.getByRole('button', { name: /新增紀錄/ });
+    add.focus();
+    await userEvent.keyboard('{ArrowDown}');
+    const items = screen.getAllByRole('menuitem');
+    expect(items[0]).toHaveFocus();
+    await userEvent.keyboard('{ArrowDown}');
+    expect(items[1]).toHaveFocus();
+    await userEvent.keyboard('{Escape}');
+    expect(add).toHaveFocus();
+    await userEvent.keyboard('{ArrowUp}{Enter}');
+    expect(p.onAdd).toHaveBeenCalledWith('expense');
+    expect(add).toHaveFocus();
+  });
+
+  it('closes the add menu when clicking elsewhere', async () => {
+    renderNav();
+    await userEvent.click(screen.getByRole('button', { name: /新增紀錄/ }));
+    await userEvent.click(screen.getByRole('link', { name: /統計/ }));
+    expect(screen.queryByRole('menu')).toBeNull();
+  });
+
+  it('lets modified clicks open a new tab', () => {
+    const p = renderNav();
+    const link = screen.getByRole('link', { name: /統計/ });
+    const ev = new MouseEvent('click', { bubbles: true, cancelable: true, button: 0, ctrlKey: true });
+    link.dispatchEvent(ev);
+    expect(ev.defaultPrevented).toBe(false);
+    expect(p.onNavigate).not.toHaveBeenCalled();
+  });
 });
+

@@ -60,7 +60,7 @@ export function StatsPage() {
         >
           <StatsCharts stats={stats} fuelType={vehicle.fuelType} />
         </Suspense>
-        <div className="field-hint" style={{ margin: '12px 20px 32px', textAlign: 'center' }}>
+        <div className="ui-field-hint" style={{ margin: '12px 20px 32px', textAlign: 'center' }}>
           {stats.range.from} ～ {stats.range.to} · {hint('stats', desktop)}
         </div>
       </div>
