@@ -16,8 +16,8 @@ import {
   IonSegmentButton,
   IonTitle,
   IonToolbar,
-  useIonActionSheet,
 } from '@ionic/react';
+import { useActionSheet } from '@ponywen0819/ui-kit';
 import { useHistory } from 'react-router-dom';
 import { useServices } from '../../app/services';
 import { useVehicleContext } from '../../app/vehicleContext';
@@ -63,7 +63,7 @@ function RecordItem(props: { row: RecordRow; desktop: boolean }) {
   const sheet = useFormSheet();
   const notify = useNotify();
   const history = useHistory();
-  const [present] = useIonActionSheet();
+  const present = useActionSheet();
   const sliding = useRef<HTMLIonItemSlidingElement>(null);
 
   const edit = () => (desktop ? sheet.open(editRequest(row)) : history.push(`/records/${row.table}/${row.id}`));

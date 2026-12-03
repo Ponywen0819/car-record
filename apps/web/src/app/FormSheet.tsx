@@ -1,8 +1,9 @@
 import { createContext, useCallback, useContext, useMemo, useRef, useState, type ReactNode } from 'react';
-import { IonModal, useIonActionSheet, useIonAlert } from '@ionic/react';
+import { IonModal } from '@ionic/react';
 import type { FormRequest } from './formRequest';
 import { FormHost } from './FormHost';
 import { sheetPresentation } from './sheetPresentation';
+import { useDiscardGuard } from './useDiscardGuard';
 import { isDesktopNow, useIsDesktop } from '../hooks/useMediaQuery';
 
 interface FormSheetApi {
@@ -29,9 +30,8 @@ export function FormSheetProvider(props: { children: ReactNode; initialRequest?:
   const [expanded, setExpanded] = useState(() => sheetPresentation(isDesktopNow()).startExpanded);
   const dirty = useRef(false);
   const modal = useRef<HTMLIonModalElement>(null);
-  const [presentSheet] = useIonActionSheet();
-  const [presentAlert] = useIonAlert();
   const desktop = useIsDesktop();
+  const confirmDiscard = useDiscardGuard(desktop);
   const pres = sheetPresentation(desktop);
   const startExpanded = useRef(pres.startExpanded);
   startExpanded.current = pres.startExpanded;
@@ -45,30 +45,10 @@ export function FormSheetProvider(props: { children: ReactNode; initialRequest?:
 
   const canDismiss = useCallback(
     async (_data?: unknown, role?: string): Promise<boolean> => {
-      if (role === 'saved' || !dirty.current) return true;
-      return new Promise<boolean>((resolve) => {
-        if (desktop) {
-          void presentAlert({
-            header: '要捨棄尚未儲存的內容嗎？',
-            buttons: [
-              { text: '繼續編輯', role: 'cancel' },
-              { text: '捨棄', role: 'destructive' },
-            ],
-            onDidDismiss: (e) => resolve(e.detail.role === 'destructive'),
-          });
-          return;
-        }
-        void presentSheet({
-          header: '要捨棄尚未儲存的內容嗎？',
-          buttons: [
-            { text: '捨棄', role: 'destructive' },
-            { text: '繼續編輯', role: 'cancel' },
-          ],
-          onDidDismiss: (e) => resolve(e.detail.role === 'destructive'),
-        });
-      });
+      if (role === 'saved') return true;
+      return confirmDiscard(dirty.current);
     },
-    [presentSheet, presentAlert, desktop],
+    [confirmDiscard],
   );
 
   const onClose = useCallback((saved: boolean) => {

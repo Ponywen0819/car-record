@@ -11,6 +11,7 @@ import {
   IonTabs,
 } from '@ionic/react';
 import { IonReactRouter } from '@ionic/react-router';
+import { OverlayProvider } from '@ponywen0819/ui-kit';
 import { homeOutline, listOutline, settingsOutline, statsChartOutline } from 'ionicons/icons';
 import { ServicesProvider, type Services } from './app/services';
 import { VehicleSelectionProvider, VehicleStateProvider, useVehicleContext, useVehicleSelection } from './app/vehicleContext';
@@ -21,7 +22,6 @@ import { DesktopNav, useKeyboardShortcuts } from './app/DesktopNav';
 import { useIsDesktop } from './hooks/useMediaQuery';
 import { ErrorBoundary } from './app/ErrorBoundary';
 import { updateAppBadge } from './app/appBadge';
-import { TAB_BAR_ID } from './app/useNotify';
 import type { AddKind } from './app/deepLink';
 import { badgeCount } from './features/dashboard/dashboardModel';
 import { HomePage } from './features/dashboard/HomePage';
@@ -62,7 +62,7 @@ function Tabs() {
           <Redirect to="/home" />
         </Route>
       </IonRouterOutlet>
-      <IonTabBar slot="bottom" id={TAB_BAR_ID}>
+      <IonTabBar slot="bottom">
         <IonTabButton tab="home" href="/home">
           <IonIcon icon={homeOutline} aria-hidden="true" />
           <IonLabel>首頁</IonLabel>
@@ -120,13 +120,15 @@ function Main(props: { initialAdd: AddKind | null }) {
 export default function App(props: { services: Services; initialAdd?: AddKind | null }) {
   return (
     <IonApp>
-      <ErrorBoundary>
-        <ServicesProvider services={props.services}>
-          <VehicleSelectionProvider loading={<Splash />}>
-            <Main initialAdd={props.initialAdd ?? null} />
-          </VehicleSelectionProvider>
-        </ServicesProvider>
-      </ErrorBoundary>
+      <OverlayProvider>
+        <ErrorBoundary>
+          <ServicesProvider services={props.services}>
+            <VehicleSelectionProvider loading={<Splash />}>
+              <Main initialAdd={props.initialAdd ?? null} />
+            </VehicleSelectionProvider>
+          </ServicesProvider>
+        </ErrorBoundary>
+      </OverlayProvider>
     </IonApp>
   );
 }

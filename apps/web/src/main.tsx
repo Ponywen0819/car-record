@@ -9,6 +9,7 @@ import '@ionic/react/css/padding.css';
 import '@ionic/react/css/flex-utils.css';
 import '@ionic/react/css/display.css';
 import '@ionic/react/css/palettes/dark.system.css';
+import '@ponywen0819/ui-kit/styles.css';
 import './theme/global.css';
 
 import App from './App';

@@ -7,8 +7,8 @@ import {
   IonLabel,
   IonNote,
   IonProgressBar,
-  useIonActionSheet,
 } from '@ionic/react';
+import { useActionSheet } from '@ponywen0819/ui-kit';
 import type { DeadlineStatus, ReminderStatus } from '../../domain';
 import { useServices } from '../../app/services';
 import { useVehicleContext } from '../../app/vehicleContext';
@@ -38,7 +38,7 @@ export function ReminderItem(props: { status: ReminderStatus }) {
   const sheet = useFormSheet();
   const notify = useNotify();
   const desktop = useIsDesktop();
-  const [present] = useIonActionSheet();
+  const present = useActionSheet();
   const sliding = useRef<HTMLIonItemSlidingElement>(null);
 
   const done = () => {
@@ -113,7 +113,7 @@ export function DeadlineItem(props: { status: DeadlineStatus }) {
   const sheet = useFormSheet();
   const notify = useNotify();
   const desktop = useIsDesktop();
-  const [present] = useIonActionSheet();
+  const present = useActionSheet();
   const sliding = useRef<HTMLIonItemSlidingElement>(null);
 
   const complete = () => {

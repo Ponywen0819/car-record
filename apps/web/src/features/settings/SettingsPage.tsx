@@ -15,8 +15,8 @@ import {
   IonTitle,
   IonToggle,
   IonToolbar,
-  useIonActionSheet,
 } from '@ionic/react';
+import { useActionSheet } from '@ponywen0819/ui-kit';
 import { checkmarkCircle, ellipseOutline } from 'ionicons/icons';
 import { FUEL_TYPE_LABELS, type Deadline, type ReminderRule, type Vehicle } from '@car-record/shared';
 import pkg from '../../../package.json';
@@ -43,7 +43,7 @@ function VehicleRow(props: { vehicle: Vehicle; current: boolean }) {
   const sheet = useFormSheet();
   const notify = useNotify();
   const desktop = useIsDesktop();
-  const [present] = useIonActionSheet();
+  const present = useActionSheet();
   const sliding = useRef<HTMLIonItemSlidingElement>(null);
 
   const edit = () => {
@@ -256,7 +256,7 @@ export function SettingsPage() {
   const { vehicles } = useVehicleSelection();
   const sheet = useFormSheet();
   const exporters = useExporters();
-  const [presentSheet] = useIonActionSheet();
+  const presentSheet = useActionSheet();
   const importInput = useRef<HTMLInputElement>(null);
 
   const chooseCsv = () =>

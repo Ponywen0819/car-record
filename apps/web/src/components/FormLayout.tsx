@@ -1,5 +1,6 @@
 import type React from 'react';
 import { IonBackButton, IonButton, IonButtons, IonContent, IonFooter, IonHeader, IonTitle, IonToolbar } from '@ionic/react';
+import { Button, Switch } from '@ponywen0819/ui-kit';
 import { useKeyboardInset } from '../hooks/useKeyboardInset';
 import type { FormChrome } from '../app/formRequest';
 import { handleEnterKey } from './enterKey';
@@ -66,16 +67,16 @@ export function FormLayout(props: FormLayoutProps) {
             儲存失敗：{props.error}
           </div>
         ) : null}
-        <IonButton
-          expand="block"
-          color={props.warning ? 'warning' : 'primary'}
+        <Button
+          variant={props.warning ? 'warning' : 'primary'}
+          block
           disabled={props.saving}
           // keep the keyboard from closing before the tap registers
           onMouseDown={(e) => e.preventDefault()}
           onClick={props.onSave}
         >
           {props.saving ? '儲存中…' : props.warning ? '仍要儲存' : (props.saveLabel ?? '儲存')}
-        </IonButton>
+        </Button>
       </IonFooter>
     </>
   );
@@ -89,13 +90,7 @@ export function SwitchRow(props: { label: string; checked: boolean; onChange: (v
         {props.label}
         {props.hint ? <span className="field-hint" style={{ display: 'block' }}>{props.hint}</span> : null}
       </span>
-      <input
-        type="checkbox"
-        role="switch"
-        className="switch"
-        checked={props.checked}
-        onChange={(e) => props.onChange(e.target.checked)}
-      />
+      <Switch checked={props.checked} onChange={props.onChange} label={props.label} />
     </label>
   );
 }
