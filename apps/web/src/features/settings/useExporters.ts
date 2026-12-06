@@ -1,5 +1,5 @@
 import { useCallback } from 'react';
-import { useIonAlert } from '@ionic/react';
+import { useConfirm } from '@ponywen0819/ui-kit';
 import { buildIcs, buildSnapshot, parseSnapshot, toCsv } from '../../domain';
 import { importRecords } from '../../db/repository';
 import { useServices } from '../../app/services';
@@ -24,7 +24,7 @@ export function useExporters() {
   const { db } = useServices();
   const { vehicle, state, today } = useVehicleContext();
   const notify = useNotify();
-  const [presentAlert] = useIonAlert();
+  const confirm = useConfirm();
 
   const deliver = useCallback(
     async (file: File) => {
@@ -98,23 +98,21 @@ export function useExporters() {
         notify.toast('備份檔沒有任何資料', 'warning');
         return;
       }
-      void presentAlert({
-        header: '匯入備份？',
+      const ok = await confirm({
+        title: '匯入備份？',
         message: `${summary.text}，共 ${summary.total} 筆（匯出於 ${snapshot.exportedAt.slice(0, 10)}）。相同 ID 的資料會被覆蓋，並同步到 server。`,
-        buttons: [
-          { text: '取消', role: 'cancel' },
-          {
-            text: '匯入',
-            handler: () => {
-              importRecords(db, snapshot.tables)
-                .then((n) => notify.toast(`已匯入 ${n} 筆資料`, 'success'))
-                .catch((e) => notify.toast(`匯入失敗：${errorMessage(e)}`, 'danger'));
-            },
-          },
-        ],
+        confirmText: '匯入',
       });
+      if (ok) {
+        try {
+          const n = await importRecords(db, snapshot.tables);
+          notify.toast(`已匯入 ${n} 筆資料`, 'success');
+        } catch (e) {
+          notify.toast(`匯入失敗：${errorMessage(e)}`, 'danger');
+        }
+      }
     },
-    [db, notify, presentAlert],
+    [db, notify, confirm],
   );
 
   return { exportJson, exportCsv, exportIcs, importJson, tableLabels: TABLE_LABELS };

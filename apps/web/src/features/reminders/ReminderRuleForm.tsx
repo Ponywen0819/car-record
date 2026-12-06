@@ -1,7 +1,8 @@
+import { Field } from '@ponywen0819/ui-kit';
 import type { FormProps } from '../../app/formRequest';
 import { useServices } from '../../app/services';
 import { useVehicleContext } from '../../app/vehicleContext';
-import { FieldShell, NumberInput, TextInput } from '../../components/NumberInput';
+import { NumberInput, TextInput } from '../../components/NumberInput';
 import { FormLayout, SwitchRow } from '../../components/FormLayout';
 import { useFormChrome } from '../forms/useFormChrome';
 import { deleteWithUndo } from '../dashboard/undoableActions';
@@ -30,9 +31,9 @@ export function ReminderRuleForm(props: FormProps<Extract<FormProps['request'], 
       saving={form.saving}
       error={chrome.saveError}
     >
-      <FieldShell label="保養項目">
-        {(id) => (
-          <select id={id} className="input" value={values.itemKey} onChange={(e) => form.selectItem(e.target.value)}>
+      <Field label="保養項目">
+        {(p) => (
+          <select {...p} className="ui-input" value={values.itemKey} onChange={(e) => form.selectItem(e.target.value)}>
             {form.itemOptions.map((o) => (
               <option key={o.value} value={o.value}>
                 {o.label}
@@ -40,13 +41,13 @@ export function ReminderRuleForm(props: FormProps<Extract<FormProps['request'], 
             ))}
           </select>
         )}
-      </FieldShell>
+      </Field>
       <TextInput label="顯示名稱" value={values.label} onChange={(v) => setField('label', v)} error={errors.label} enterKeyHint="next" />
       <div className="field-row">
         <NumberInput label="每隔里程" suffix="km" inputMode="numeric" value={values.everyKm} onChange={(v) => setField('everyKm', v)} error={errors.everyKm} enterKeyHint="next" />
         <NumberInput label="每隔時間" suffix="個月" inputMode="numeric" value={values.everyMonths} onChange={(v) => setField('everyMonths', v)} error={errors.everyMonths} enterKeyHint="done" />
       </div>
-      <div className="field-hint">里程或時間哪個先到就先提醒；只填一個也可以。</div>
+      <div className="ui-field-hint">里程或時間哪個先到就先提醒；只填一個也可以。</div>
       <SwitchRow label="啟用提醒" checked={values.enabled} onChange={(v) => setField('enabled', v)} />
       {form.snoozed ? (
         <div className="hint-box">

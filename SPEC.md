@@ -211,7 +211,7 @@ interface ReminderRule {
 | 形式 | **PWA**（加入主畫面） | 免上架費；iOS 16.4 以後支援推播、App 圖示角標 |
 | 語言 | **TypeScript** | 資料模型多，型別能減少錯誤 |
 | 框架 | **React + Vite** | 生態系最大，資料最好找 |
-| UI 元件 | **Ionic React（iOS 模式）** | 內建 iOS 原生手感的元件：滑動返回、底部彈出面板、清單左右滑動操作、iOS 轉場動畫，不用自己刻手勢 |
+| UI 元件 | **@ponywen0819/ui-kit** | 行動優先 React 介面元件與設計 token：底部彈出面板、清單左右滑動操作、淺／深色主題與安全區支援 |
 | 手機端儲存 | **Dexie.js**（IndexedDB 封裝） | 存放 server 資料的快取和離線待上傳佇列（outbox）；`liveQuery` 讓畫面自動更新 |
 | 離線與快取 | **vite-plugin-pwa**（Workbox） | 自動產生 Service Worker 和 manifest |
 | 圖表 | **Chart.js**（react-chartjs-2） | 輕量，觸控提示框可用 |
@@ -231,7 +231,7 @@ interface ReminderRule {
 ┌────────────────────────────────────────────┐
 │ iPhone 主畫面（Standalone PWA）              │
 │  ┌──────────────────────────────────────┐  │
-│  │ React + Ionic UI                     │  │
+│  │ React + @ponywen0819/ui-kit          │  │
 │  ├──────────────────────────────────────┤  │
 │  │ 業務邏輯（油耗、里程推估、提醒計算）     │  │
 │  ├──────────────────────────────────────┤  │
@@ -461,6 +461,23 @@ App 需要支援的網址路由：`/add/fuel`、`/add/maintenance`、`/add/expen
 - **iOS 網頁不支援震動 API（Vibration API）**，所以改用動畫和顏色變化作為操作回饋
 - 儲存成功時用輕量的 toast 提示，不打斷流程
 
+### 5.6 桌面版（寬視窗與桌面 PWA）
+
+視窗寬度 **≥ 992px**（`DESKTOP_QUERY`）才套用，以下的手機版完全不變：
+
+- **左側導覽列**取代底部分頁列：車輛切換、「＋ 新增紀錄」選單（加油／保養／費用）、首頁／紀錄／統計／提醒／設定、同步狀態
+- **內容置中限寬**：一般頁 760px；首頁、統計 1120px。首頁分兩欄（里程＋油耗｜提醒＋到期），統計數字卡一排 4 張、圖表一排 2 個
+- **表單改成置中對話框**，所有欄位直接展開；Esc 關閉（有未儲存內容時先確認）、Enter 儲存；在紀錄列表點一下也是用對話框編輯
+- **滑鼠**：游標移到列上會出現操作按鈕（複製／刪除、完成／延後…），取代左右滑；右鍵等同長按選單。觸控寬螢幕（`hover: none`）不顯示這些按鈕，仍用滑動
+- **鍵盤快捷鍵**（輸入欄位和對話框開著時不作用）：
+
+  | 按鍵 | 動作 |
+  |---|---|
+  | `N` | 新增加油紀錄 |
+  | `G` → `H` / `R` / `S` / `T` / `C` | 首頁／紀錄／統計／提醒／設定 |
+
+- **manifest**：固定 `id`、不鎖直向、`launch_handler` 重用已開啟的視窗；`shortcuts` 提供加油／保養／費用（接 `/add/:kind` 深層連結），桌面版在圖示上按右鍵、Android 長按圖示都能使用
+
 ---
 
 ## 6. iOS PWA 限制與對策
@@ -484,7 +501,7 @@ App 需要支援的網址路由：`/add/fuel`、`/add/maintenance`、`/add/expen
 ### 第一階段：MVP（可以開始日常使用）
 
 - [x] 專案建置：monorepo（web + server + shared）
-- [x] 前端：Vite + React + TS + Ionic + Dexie + vite-plugin-pwa
+- [x] 前端：Vite + React + TS + @ponywen0819/ui-kit + Dexie + vite-plugin-pwa
 - [x] Server：Hono + PostgreSQL，提供網頁檔案和 API（Docker）
 - [x] 同步引擎：outbox、push／pull、同步狀態顯示
 - [ ] 部署到自家主機，在 iPhone 上加入主畫面測試（Docker 與實機尚未驗證）

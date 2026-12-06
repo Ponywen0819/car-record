@@ -52,11 +52,11 @@ export function ReceiptScanButton(props: ReceiptScanButtonProps) {
       />
       {feedback ? (
         feedback.ok ? (
-          <div className="field-hint" role="status">
+          <div className="ui-field-hint" role="status">
             {feedback.message}
           </div>
         ) : (
-          <div className="field-error" role="alert">
+          <div className="ui-field-error" role="alert">
             {feedback.message}
           </div>
         )

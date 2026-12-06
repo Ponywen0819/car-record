@@ -2,7 +2,7 @@
 
 自用的車輛狀況記錄 PWA，以 iPhone 為主要使用平台。完整規格見 [SPEC.md](SPEC.md)。
 
-- **web**（`apps/web`）：React + Ionic（iOS 模式）PWA；手機上的 Dexie 只存快取和待上傳佇列
+- **web**（`apps/web`）：React + `@ponywen0819/ui-kit` PWA；手機上的 Dexie 只存快取和待上傳佇列
 - **server**（`apps/server`）：Hono + PostgreSQL，同時提供網頁檔案和同步 API；資料以 server 為準
 - **shared**（`packages/shared`）：zod schema、同步協定、保養項目目錄
 

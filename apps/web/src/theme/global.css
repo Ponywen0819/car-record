@@ -1,38 +1,16 @@
-/* Global styles (SPEC §5.5). Ionic handles most safe-area padding (header, tab bar, toolbars). */
+/* Global styles (SPEC §5.5). Safe-area padding is handled by @ponywen0819/ui-kit tokens. */
 
 :root {
-  --ion-color-primary: #1f6feb;
-  --ion-color-primary-rgb: 31, 111, 235;
-  --ion-color-primary-contrast: #ffffff;
-  --ion-color-primary-contrast-rgb: 255, 255, 255;
-  --ion-color-primary-shade: #1b62cf;
-  --ion-color-primary-tint: #357def;
-
-  --app-bg: #f2f2f7;
-  --app-card-bg: #ffffff;
-  --app-input-bg: #ffffff;
-  --app-border: #d1d1d6;
-  --app-muted: #6e6e73;
-  --app-chip-bg: #ffffff;
-  --app-warning-bg: #fff4d6;
-  --app-warning-fg: #7a5200;
-  --app-danger-fg: #c0262d;
-  --app-success-fg: #1b7f3b;
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --app-bg: #000000;
-    --app-card-bg: #1c1c1e;
-    --app-input-bg: #1c1c1e;
-    --app-border: #3a3a3c;
-    --app-muted: #a1a1a6;
-    --app-chip-bg: #1c1c1e;
-    --app-warning-bg: #3d2f05;
-    --app-warning-fg: #ffd56b;
-    --app-danger-fg: #ff6b6b;
-    --app-success-fg: #5fd38a;
-  }
+  --app-bg: var(--page);
+  --app-card-bg: var(--card);
+  --app-input-bg: var(--card);
+  --app-border: var(--rule);
+  --app-muted: var(--muted);
+  --app-chip-bg: var(--card);
+  --app-warning-bg: var(--warning-soft);
+  --app-warning-fg: var(--warning);
+  --app-danger-fg: var(--danger);
+  --app-success-fg: var(--success);
 }
 
 html,
@@ -45,10 +23,6 @@ body {
   /* No 300 ms double-tap delay. */
   touch-action: manipulation;
   -webkit-tap-highlight-color: transparent;
-}
-
-ion-content {
-  --background: var(--app-bg);
 }
 
 /* iOS zooms the page when focusing inputs smaller than 16px. */
@@ -66,12 +40,6 @@ select {
   transform: scale(0.97);
   opacity: 0.85;
 }
-ion-item.press-item {
-  transition: transform 80ms ease-out;
-}
-ion-item.press-item:active {
-  transform: scale(0.985);
-}
 
 /* Long-press targets: no iOS callout / text selection. */
 .no-callout {
@@ -82,8 +50,19 @@ ion-item.press-item:active {
 
 /* ---------- layout ---------- */
 
+.tab-slot {
+  height: 100%;
+}
+.tab-slot[hidden] {
+  display: none;
+}
+
+.page-onboarding {
+  height: 100dvh;
+}
+
 .page-pad {
-  padding: 12px 16px calc(24px + env(safe-area-inset-bottom));
+  padding: 12px 16px calc(24px + var(--safe-bottom));
 }
 
 .section-title {
@@ -102,7 +81,7 @@ ion-item.press-item:active {
   font-size: 14px;
   font-weight: 500;
   text-transform: none;
-  color: var(--ion-color-primary);
+  color: var(--primary);
   background: none;
   border: 0;
   padding: 0;
@@ -114,12 +93,6 @@ ion-item.press-item:active {
   border-radius: 14px;
   margin: 8px 16px;
   padding: 16px;
-}
-
-ion-list.inset-list {
-  margin: 0 16px;
-  border-radius: 14px;
-  overflow: hidden;
 }
 
 .empty {
@@ -163,7 +136,7 @@ ion-list.inset-list {
 .vehicle-switch button {
   background: none;
   border: 0;
-  color: var(--ion-color-primary);
+  color: var(--primary);
   font-size: 22px;
   min-width: 44px;
   min-height: 44px;
@@ -185,7 +158,7 @@ ion-list.inset-list {
   background: var(--app-border);
 }
 .dots span.on {
-  background: var(--ion-color-primary);
+  background: var(--primary);
 }
 
 .economy-row {
@@ -219,21 +192,49 @@ ion-list.inset-list {
   flex: none;
 }
 .level-overdue {
-  background: var(--ion-color-danger);
+  background: var(--danger);
 }
 .level-soon {
-  background: var(--ion-color-warning);
+  background: var(--warning);
 }
 .level-unknown {
-  background: var(--ion-color-medium);
+  background: var(--muted);
 }
 .level-ok {
-  background: var(--ion-color-success);
+  background: var(--success);
 }
 .reminder-progress {
   margin-top: 6px;
   height: 4px;
   border-radius: 2px;
+}
+.level-note {
+  font-size: 14px;
+  font-weight: 500;
+}
+.level-note.tone-danger {
+  color: var(--danger);
+}
+.level-note.tone-warning {
+  color: var(--warning);
+}
+.level-note.tone-success {
+  color: var(--success);
+}
+.level-note.tone-medium {
+  color: var(--muted);
+}
+.vehicle-icon {
+  color: var(--muted);
+}
+.vehicle-icon.active {
+  color: var(--primary);
+}
+.action-primary {
+  color: var(--primary);
+}
+.action-danger {
+  color: var(--danger);
 }
 
 /* ---------- sync chip ---------- */
@@ -246,16 +247,16 @@ ion-list.inset-list {
   font-weight: 600;
   min-height: 32px;
   white-space: nowrap;
-  /* stay clear of the centred iOS title; full text is in Settings → 同步 */
+  /* stay clear of the centred title; full text is in Settings → 同步 */
   max-width: 34vw;
   overflow: hidden;
   text-overflow: ellipsis;
-  background: rgba(var(--ion-color-medium-rgb, 146, 148, 156), 0.16);
-  color: var(--ion-text-color, #000);
+  background: color-mix(in srgb, var(--muted) 16%, transparent);
+  color: var(--text);
 }
 .sync-chip.tone-success {
   color: var(--app-success-fg);
-  background: rgba(45, 211, 111, 0.14);
+  background: var(--success-soft);
 }
 .sync-chip.tone-warning {
   color: var(--app-warning-fg);
@@ -263,44 +264,26 @@ ion-list.inset-list {
 }
 .sync-chip.tone-danger {
   color: var(--app-danger-fg);
-  background: rgba(235, 68, 90, 0.14);
+  background: var(--danger-soft);
 }
 .sync-chip.tone-primary {
-  color: var(--ion-color-primary);
-  background: rgba(var(--ion-color-primary-rgb), 0.12);
-}
-
-/* ---------- tab bar ➕ ---------- */
-
-.add-tab-button {
-  flex: 1;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  background: none;
-  border: 0;
-  padding: 0;
-  min-height: 49px;
-}
-.add-tab-button .add-circle {
-  width: 46px;
-  height: 46px;
-  border-radius: 50%;
-  background: var(--ion-color-primary);
-  color: #fff;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 28px;
-  box-shadow: 0 2px 8px rgba(31, 111, 235, 0.4);
-  transition: transform 80ms ease-out;
-}
-.add-tab-button:active .add-circle {
-  transform: scale(0.92);
+  color: var(--primary);
+  background: var(--primary-soft);
 }
 
 /* ---------- forms ---------- */
 
+.form-layout {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+}
+.form-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+}
 .form-body {
   padding: 8px 16px 24px;
 }
@@ -314,74 +297,12 @@ ion-list.inset-list {
   color: var(--app-muted);
   margin: 0 0 6px 2px;
 }
-.field-control {
-  position: relative;
-  display: flex;
-  align-items: center;
-}
-.input {
-  width: 100%;
-  min-height: 46px;
-  font-size: 17px;
-  padding: 10px 12px;
-  border-radius: 10px;
-  border: 1px solid var(--app-border);
-  background: var(--app-input-bg);
-  color: var(--ion-text-color, inherit);
-  font-family: inherit;
-  -webkit-appearance: none;
-  appearance: none;
-  font-variant-numeric: tabular-nums;
-}
-.input:focus {
-  outline: none;
-  border-color: var(--ion-color-primary);
-  box-shadow: 0 0 0 3px rgba(var(--ion-color-primary-rgb), 0.2);
-}
-.input[type='date'] {
-  display: block;
-  text-align: left;
-}
-.textarea {
-  min-height: 70px;
-  resize: vertical;
-}
-select.input {
-  background-image: linear-gradient(45deg, transparent 50%, var(--app-muted) 50%),
-    linear-gradient(135deg, var(--app-muted) 50%, transparent 50%);
-  background-position: calc(100% - 18px) 50%, calc(100% - 13px) 50%;
-  background-size: 5px 5px;
-  background-repeat: no-repeat;
-  padding-right: 32px;
-}
-.field-suffix {
-  position: absolute;
-  right: 12px;
-  color: var(--app-muted);
-  font-size: 15px;
-  pointer-events: none;
-}
-.field-control:has(.field-suffix) .input {
-  padding-right: 48px;
-}
-.field-hint {
-  font-size: 12px;
-  color: var(--app-muted);
-  margin: 4px 2px 0;
-}
-.field-error {
-  font-size: 13px;
-  color: var(--app-danger-fg);
-  margin: 4px 2px 0;
-}
-.has-error .input {
-  border-color: var(--ion-color-danger);
-}
 .field-row {
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 12px;
 }
+.field-row > .ui-field,
 .field-row > .field {
   margin: 12px 0 0;
   min-width: 0;
@@ -395,70 +316,6 @@ select.input {
   margin: 12px 0;
   font-size: 16px;
 }
-.switch {
-  position: relative;
-  width: 51px;
-  height: 31px;
-  -webkit-appearance: none;
-  appearance: none;
-  border-radius: 999px;
-  background: var(--app-border);
-  transition: background 150ms;
-  flex: none;
-  margin: 0;
-}
-.switch::after {
-  content: '';
-  position: absolute;
-  top: 2px;
-  left: 2px;
-  width: 27px;
-  height: 27px;
-  border-radius: 50%;
-  background: #fff;
-  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.25);
-  transition: transform 150ms;
-}
-.switch:checked {
-  background: var(--ion-color-success);
-}
-.switch:checked::after {
-  transform: translateX(20px);
-}
-
-.chip-select {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-.chip {
-  position: relative;
-  border-radius: 999px;
-  padding: 8px 14px;
-  min-height: 38px;
-  font-size: 15px;
-  border: 1px solid var(--app-border);
-  background: var(--app-chip-bg);
-  color: var(--ion-text-color, inherit);
-  font-family: inherit;
-}
-.chip.on {
-  background: var(--ion-color-primary);
-  border-color: var(--ion-color-primary);
-  color: #fff;
-}
-.chip.hinted:not(.on) {
-  border-color: var(--ion-color-warning);
-}
-.chip-dot {
-  display: inline-block;
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: var(--ion-color-warning);
-  margin-left: 6px;
-  vertical-align: middle;
-}
 
 .more-button {
   display: block;
@@ -468,23 +325,17 @@ select.input {
   border-radius: 10px;
   border: 1px dashed var(--app-border);
   background: none;
-  color: var(--ion-color-primary);
+  color: var(--primary);
   font-size: 15px;
 }
 
 .save-bar {
   background: var(--app-bg);
-  padding: 8px 16px calc(8px + env(safe-area-inset-bottom));
+  padding: 8px 16px calc(8px + var(--safe-bottom));
   transition: transform 120ms ease-out;
 }
 .save-bar.keyboard-open {
   padding-bottom: 8px;
-}
-.save-bar ion-button {
-  margin: 0;
-  height: 50px;
-  font-size: 17px;
-  font-weight: 600;
 }
 .form-warning {
   margin: 0 0 8px;
@@ -512,7 +363,7 @@ select.input {
   border-radius: 10px;
   border: 1px solid var(--app-border);
   background: var(--app-card-bg);
-  color: var(--ion-color-primary);
+  color: var(--primary);
   font-size: 15px;
   font-family: inherit;
 }
@@ -584,16 +435,160 @@ select.input {
   display: flex;
   align-items: center;
   justify-content: center;
-  height: 100%;
+  height: 100dvh;
   color: var(--app-muted);
 }
 
 .error-screen {
-  padding: calc(env(safe-area-inset-top) + 24px) 20px 24px;
+  padding: calc(var(--safe-top) + 24px) 20px 24px;
   font-size: 15px;
 }
 .error-screen pre {
   white-space: pre-wrap;
   font-size: 12px;
   color: var(--app-muted);
+}
+
+/* ---------- desktop (≥ 992px; `.ui-frame-wide` is set from DESKTOP_QUERY) ---------- */
+
+.side-nav-brand {
+  font-size: 20px;
+  font-weight: 700;
+  padding: 4px 8px 14px;
+}
+.side-nav-vehicle {
+  padding: 0 4px 10px;
+}
+.side-nav-vehicle .ui-input {
+  min-height: 38px;
+  font-size: 15px;
+  padding: 6px 32px 6px 10px;
+  cursor: pointer;
+}
+.side-nav-vehicle-name {
+  display: block;
+  font-weight: 600;
+  padding: 0 4px;
+}
+.side-nav-add {
+  padding: 4px 4px 14px;
+}
+.ui-sidenav-footer .sync-chip {
+  max-width: 100%;
+  cursor: pointer;
+}
+
+/* Centred content column. */
+.ui-frame-wide .ui-app-content {
+  --page-max: 760px;
+  padding-inline: max(0px, calc((100% - var(--page-max)) / 2));
+}
+.ui-frame-wide .page-wide .ui-app-content {
+  --page-max: 1120px;
+}
+/* Full-page forms (edit page) keep the save button in the column too. */
+.ui-frame-wide .form-scroll,
+.ui-frame-wide .save-bar {
+  --page-max: 760px;
+  padding-inline: max(16px, calc((100% - var(--page-max)) / 2 + 16px));
+}
+/* Onboarding renders before the frame exists, so it uses the media query directly. */
+@media (min-width: 992px) {
+  .page-onboarding {
+    --page-max: 640px;
+  }
+  .page-onboarding .form-scroll,
+  .page-onboarding .save-bar {
+    padding-inline: max(16px, calc((100% - var(--page-max)) / 2 + 16px));
+  }
+}
+.ui-frame-wide .ui-page-header-row2 .ui-segmented {
+  max-width: 420px;
+  margin: 0 auto;
+}
+
+/* Home: two columns (vehicle + economy | reminders + deadlines). */
+.home-columns {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  align-items: start;
+}
+.home-columns > div > .section-title:first-child {
+  margin-top: 12px;
+}
+
+/* Stats: four tiles and two charts per row. */
+.ui-frame-wide .tiles {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+.ui-frame-wide .chart-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 12px;
+  margin: 12px 16px;
+}
+.ui-frame-wide .chart-grid .card {
+  margin: 0;
+}
+.ui-frame-wide .chart-box {
+  height: 260px;
+}
+
+/* Hover actions on list rows (stand-in for swipes). */
+.row-actions {
+  display: flex;
+  gap: 4px;
+  margin-inline-start: 8px;
+  opacity: 0;
+  transition: opacity 120ms;
+}
+.ui-item:hover .row-actions,
+.row-actions:focus-within {
+  opacity: 1;
+}
+.row-action {
+  min-height: 28px;
+  padding: 2px 10px;
+  border: 1px solid var(--app-border);
+  border-radius: 8px;
+  background: var(--app-card-bg);
+  color: var(--primary);
+  font-family: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+.row-action:hover {
+  background: var(--primary-soft);
+}
+.row-action.danger {
+  color: var(--app-danger-fg);
+}
+/* Touch screens that are wide (iPad landscape) keep swipes; never show invisible buttons. */
+@media (hover: none) {
+  .row-actions {
+    display: none;
+  }
+}
+
+/* Forms as a centred dialog. */
+.ui-dialog {
+  width: min(600px, calc(100vw - 48px));
+  height: min(780px, calc(100vh - 64px));
+}
+
+/* Mouse pointers get pointer cursors (no effect on touch screens). */
+@media (hover: hover) and (pointer: fine) {
+  .pressable,
+  .plain-button,
+  .more-button,
+  .sync-chip,
+  .danger-link,
+  .vehicle-switch button,
+  .section-title button {
+    cursor: pointer;
+  }
+  .plain-button:hover,
+  .more-button:hover {
+    background: var(--primary-soft);
+  }
 }

@@ -2,7 +2,7 @@ import { DEADLINE_KINDS } from '@car-record/shared';
 import type { FormProps } from '../../app/formRequest';
 import { useServices } from '../../app/services';
 import { useVehicleContext } from '../../app/vehicleContext';
-import { ChipSelect } from '../../components/ChipSelect';
+import { ChipSelect } from '@ponywen0819/ui-kit';
 import { FormLayout } from '../../components/FormLayout';
 import { NumberInput, TextArea, TextInput } from '../../components/NumberInput';
 import { useFormChrome } from '../forms/useFormChrome';
@@ -30,6 +30,7 @@ export function DeadlineForm(props: FormProps<Extract<FormProps['request'], { ki
       <div className="field">
         <span className="field-label">類型</span>
         <ChipSelect
+          label="類型"
           options={DEADLINE_KINDS.map((k) => ({ value: k.key, label: k.label }))}
           selected={[values.kind]}
           onToggle={form.selectKind}

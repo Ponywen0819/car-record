@@ -1,14 +1,4 @@
-import { useRef } from 'react';
-import {
-  IonItem,
-  IonItemOption,
-  IonItemOptions,
-  IonItemSliding,
-  IonLabel,
-  IonNote,
-  IonProgressBar,
-  useIonActionSheet,
-} from '@ionic/react';
+import { ListItem, ProgressBar, SwipeRow, useActionSheet, type ProgressTone } from '@ponywen0819/ui-kit';
 import type { DeadlineStatus, ReminderStatus } from '../../domain';
 import { useServices } from '../../app/services';
 import { useVehicleContext } from '../../app/vehicleContext';
@@ -17,8 +7,16 @@ import { useNotify } from '../../app/useNotify';
 import { useLongPress } from '../../hooks/useLongPress';
 import { deadlineSummary, LEVEL_COLORS, reminderSummary } from '../dashboard/dashboardModel';
 import { completeDeadlineWithUndo, snoozeAmount, snoozeWithUndo } from '../dashboard/undoableActions';
+import { useIsDesktop } from '../../hooks/useMediaQuery';
+import { RowActions } from '../../components/RowActions';
 
 const LEVEL_TEXT: Record<string, string> = { overdue: '已逾期', soon: '即將到期', unknown: '未知', ok: '正常' };
+
+function levelTone(level: string): ProgressTone {
+  const color = LEVEL_COLORS[level];
+  if (color === 'danger' || color === 'warning' || color === 'success') return color;
+  return 'neutral';
+}
 
 function snoozeText(s: ReminderStatus): string {
   const by = snoozeAmount(s.rule);
@@ -35,15 +33,13 @@ export function ReminderItem(props: { status: ReminderStatus }) {
   const { state, today } = useVehicleContext();
   const sheet = useFormSheet();
   const notify = useNotify();
-  const [present] = useIonActionSheet();
-  const sliding = useRef<HTMLIonItemSlidingElement>(null);
+  const desktop = useIsDesktop();
+  const present = useActionSheet();
 
   const done = () => {
-    void sliding.current?.close();
     sheet.open({ kind: 'maintenance', preselect: [s.rule.itemKey] });
   };
   const snooze = () => {
-    void sliding.current?.close();
     void notify.runUndoable(() =>
       snoozeWithUndo(db, s.rule, { currentOdometer: state.estimate?.value ?? null, today }),
     );
@@ -59,38 +55,45 @@ export function ReminderItem(props: { status: ReminderStatus }) {
         { text: '取消', role: 'cancel' },
       ],
     });
-  const press = useLongPress(menu, { onClick: menu });
+  const { onClick: onPressClick, ...pressRest } = useLongPress(menu, { onClick: menu });
 
   return (
-    <IonItemSliding ref={sliding}>
-      <IonItemOptions side="start" onIonSwipe={done}>
-        <IonItemOption color="success" expandable onClick={done}>
-          完成
-        </IonItemOption>
-      </IonItemOptions>
-      <IonItem button detail={false} className="press-item no-callout" {...press}>
-        <span slot="start" className={`level-dot level-${s.level}`} aria-label={LEVEL_TEXT[s.level]} />
-        <IonLabel>
-          <h3>{s.rule.label}</h3>
-          <p>{reminderSummary(s)}</p>
-          {s.level !== 'unknown' ? (
-            <IonProgressBar
-              className="reminder-progress"
-              value={Math.min(1, Math.max(0, s.progress))}
-              color={LEVEL_COLORS[s.level]}
+    <SwipeRow
+      start={{ label: '完成', tone: 'success', onTrigger: done, fullSwipe: true }}
+      end={{ label: '延後', tone: 'warning', onTrigger: snooze, fullSwipe: true }}
+    >
+      <ListItem
+        start={<span className={`level-dot level-${s.level}`} aria-label={LEVEL_TEXT[s.level]} />}
+        title={s.rule.label}
+        subtitle={reminderSummary(s)}
+        end={
+          <span className={`level-note tone-${LEVEL_COLORS[s.level]}`}>
+            {s.snoozed ? '已延後' : LEVEL_TEXT[s.level]}
+          </span>
+        }
+        trailing={
+          desktop ? (
+            <RowActions
+              actions={[
+                { label: s.level === 'unknown' ? '登錄' : '完成', onClick: done },
+                { label: '延後', onClick: snooze },
+              ]}
             />
-          ) : null}
-        </IonLabel>
-        <IonNote slot="end" color={LEVEL_COLORS[s.level]}>
-          {s.snoozed ? '已延後' : LEVEL_TEXT[s.level]}
-        </IonNote>
-      </IonItem>
-      <IonItemOptions side="end" onIonSwipe={snooze}>
-        <IonItemOption color="warning" expandable onClick={snooze}>
-          延後
-        </IonItemOption>
-      </IonItemOptions>
-    </IonItemSliding>
+          ) : undefined
+        }
+        onClick={onPressClick}
+        mainProps={{ ...pressRest, className: 'no-callout' }}
+      >
+        {s.level !== 'unknown' ? (
+          <ProgressBar
+            className="reminder-progress"
+            value={s.progress}
+            tone={levelTone(s.level)}
+            label={s.rule.label}
+          />
+        ) : null}
+      </ListItem>
+    </SwipeRow>
   );
 }
 
@@ -101,15 +104,13 @@ export function DeadlineItem(props: { status: DeadlineStatus }) {
   const { today } = useVehicleContext();
   const sheet = useFormSheet();
   const notify = useNotify();
-  const [present] = useIonActionSheet();
-  const sliding = useRef<HTMLIonItemSlidingElement>(null);
+  const desktop = useIsDesktop();
+  const present = useActionSheet();
 
   const complete = () => {
-    void sliding.current?.close();
     void notify.runUndoable(() => completeDeadlineWithUndo(db, d.deadline, today));
   };
   const edit = () => {
-    void sliding.current?.close();
     sheet.open({ kind: 'deadline', record: d.deadline });
   };
   const menu = () =>
@@ -122,30 +123,31 @@ export function DeadlineItem(props: { status: DeadlineStatus }) {
         { text: '取消', role: 'cancel' },
       ],
     });
-  const press = useLongPress(menu, { onClick: menu });
+  const { onClick: onPressClick, ...pressRest } = useLongPress(menu, { onClick: menu });
 
   return (
-    <IonItemSliding ref={sliding}>
-      <IonItemOptions side="start" onIonSwipe={complete}>
-        <IonItemOption color="success" expandable onClick={complete}>
-          完成
-        </IonItemOption>
-      </IonItemOptions>
-      <IonItem button detail={false} className="press-item no-callout" {...press}>
-        <span slot="start" className={`level-dot level-${d.level}`} aria-label={LEVEL_TEXT[d.level]} />
-        <IonLabel>
-          <h3>{d.deadline.label}</h3>
-          <p>{deadlineSummary(d)}</p>
-        </IonLabel>
-        <IonNote slot="end" color={LEVEL_COLORS[d.level]}>
-          {LEVEL_TEXT[d.level]}
-        </IonNote>
-      </IonItem>
-      <IonItemOptions side="end">
-        <IonItemOption color="medium" onClick={edit}>
-          編輯
-        </IonItemOption>
-      </IonItemOptions>
-    </IonItemSliding>
+    <SwipeRow
+      start={{ label: '完成', tone: 'success', onTrigger: complete, fullSwipe: true }}
+      end={{ label: '編輯', tone: 'neutral', onTrigger: edit }}
+    >
+      <ListItem
+        start={<span className={`level-dot level-${d.level}`} aria-label={LEVEL_TEXT[d.level]} />}
+        title={d.deadline.label}
+        subtitle={deadlineSummary(d)}
+        end={<span className={`level-note tone-${LEVEL_COLORS[d.level]}`}>{LEVEL_TEXT[d.level]}</span>}
+        trailing={
+          desktop ? (
+            <RowActions
+              actions={[
+                { label: '完成', onClick: complete },
+                { label: '編輯', onClick: edit },
+              ]}
+            />
+          ) : undefined
+        }
+        onClick={onPressClick}
+        mainProps={{ ...pressRest, className: 'no-callout' }}
+      />
+    </SwipeRow>
   );
 }

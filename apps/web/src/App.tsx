@@ -1,25 +1,16 @@
 import { useEffect } from 'react';
-import { Redirect, Route } from 'react-router-dom';
-import {
-  IonApp,
-  IonIcon,
-  IonLabel,
-  IonRouterOutlet,
-  IonSpinner,
-  IonTabBar,
-  IonTabButton,
-  IonTabs,
-} from '@ionic/react';
-import { IonReactRouter } from '@ionic/react-router';
-import { homeOutline, listOutline, settingsOutline, statsChartOutline } from 'ionicons/icons';
+import { BrowserRouter, NavLink, Redirect, Route } from 'react-router-dom';
+import { AppFrame, Icon, OverlayProvider, Spinner, TabBar } from '@ponywen0819/ui-kit';
 import { ServicesProvider, type Services } from './app/services';
 import { VehicleSelectionProvider, VehicleStateProvider, useVehicleContext, useVehicleSelection } from './app/vehicleContext';
 import { FormSheetProvider } from './app/FormSheet';
 import { AddTabButton } from './app/AddTabButton';
 import { AddRoute } from './app/AddRoute';
+import { DesktopNav, useKeyboardShortcuts } from './app/DesktopNav';
+import { TabOutlet } from './app/TabOutlet';
+import { useIsDesktop } from './hooks/useMediaQuery';
 import { ErrorBoundary } from './app/ErrorBoundary';
 import { updateAppBadge } from './app/appBadge';
-import { TAB_BAR_ID } from './app/useNotify';
 import type { AddKind } from './app/deepLink';
 import { badgeCount } from './features/dashboard/dashboardModel';
 import { HomePage } from './features/dashboard/HomePage';
@@ -33,7 +24,7 @@ import { OnboardingPage } from './features/onboarding/OnboardingPage';
 function Splash() {
   return (
     <div className="splash">
-      <IonSpinner />
+      <Spinner />
     </div>
   );
 }
@@ -45,41 +36,55 @@ function AppBadge() {
   return null;
 }
 
-function Tabs() {
+const TABS = [
+  { path: '/home', render: () => <HomePage /> },
+  { path: '/records', render: () => <RecordsPage /> },
+  { path: '/stats', render: () => <StatsPage /> },
+  { path: '/settings', render: () => <SettingsPage /> },
+  { path: '/reminders', render: () => <RemindersPage /> },
+];
+
+function MainTabBar() {
   return (
-    <IonTabs>
-      <IonRouterOutlet>
-        <Route exact path="/home" component={HomePage} />
-        <Route exact path="/records" component={RecordsPage} />
+    <TabBar label="主要">
+      <NavLink className="ui-tab" to="/home">
+        <Icon name="home" />
+        <span>首頁</span>
+      </NavLink>
+      <NavLink className="ui-tab" to="/records">
+        <Icon name="list" />
+        <span>紀錄</span>
+      </NavLink>
+      <AddTabButton />
+      <NavLink className="ui-tab" to="/stats">
+        <Icon name="stats" />
+        <span>統計</span>
+      </NavLink>
+      <NavLink className="ui-tab" to="/settings">
+        <Icon name="settings" />
+        <span>設定</span>
+      </NavLink>
+    </TabBar>
+  );
+}
+
+/**
+ * Phone: the bottom tab bar. Desktop (≥ 992px): side navigation + the same tab outlet;
+ * AppFrame keeps the main slot mounted across width changes.
+ */
+function Shell() {
+  const desktop = useIsDesktop();
+  useKeyboardShortcuts();
+  return (
+    <AppFrame wide={desktop} sideNav={<DesktopNav />} tabBar={<MainTabBar />}>
+      <TabOutlet tabs={TABS}>
         <Route exact path="/records/:table/:id" component={EditRecordPage} />
-        <Route exact path="/stats" component={StatsPage} />
-        <Route exact path="/settings" component={SettingsPage} />
-        <Route exact path="/reminders" component={RemindersPage} />
         <Route exact path="/add/:kind" component={AddRoute} />
         <Route exact path="/">
           <Redirect to="/home" />
         </Route>
-      </IonRouterOutlet>
-      <IonTabBar slot="bottom" id={TAB_BAR_ID}>
-        <IonTabButton tab="home" href="/home">
-          <IonIcon icon={homeOutline} aria-hidden="true" />
-          <IonLabel>首頁</IonLabel>
-        </IonTabButton>
-        <IonTabButton tab="records" href="/records">
-          <IonIcon icon={listOutline} aria-hidden="true" />
-          <IonLabel>紀錄</IonLabel>
-        </IonTabButton>
-        <AddTabButton tab="add" />
-        <IonTabButton tab="stats" href="/stats">
-          <IonIcon icon={statsChartOutline} aria-hidden="true" />
-          <IonLabel>統計</IonLabel>
-        </IonTabButton>
-        <IonTabButton tab="settings" href="/settings">
-          <IonIcon icon={settingsOutline} aria-hidden="true" />
-          <IonLabel>設定</IonLabel>
-        </IonTabButton>
-      </IonTabBar>
-    </IonTabs>
+      </TabOutlet>
+    </AppFrame>
   );
 }
 
@@ -89,18 +94,18 @@ function Main(props: { initialAdd: AddKind | null }) {
   return (
     <VehicleStateProvider vehicleId={current.id} loading={<Splash />}>
       <AppBadge />
-      <IonReactRouter>
+      <BrowserRouter>
         <FormSheetProvider initialRequest={props.initialAdd ? { kind: props.initialAdd } : null}>
-          <Tabs />
+          <Shell />
         </FormSheetProvider>
-      </IonReactRouter>
+      </BrowserRouter>
     </VehicleStateProvider>
   );
 }
 
 export default function App(props: { services: Services; initialAdd?: AddKind | null }) {
   return (
-    <IonApp>
+    <OverlayProvider>
       <ErrorBoundary>
         <ServicesProvider services={props.services}>
           <VehicleSelectionProvider loading={<Splash />}>
@@ -108,6 +113,6 @@ export default function App(props: { services: Services; initialAdd?: AddKind | 
           </VehicleSelectionProvider>
         </ServicesProvider>
       </ErrorBoundary>
-    </IonApp>
+    </OverlayProvider>
   );
 }

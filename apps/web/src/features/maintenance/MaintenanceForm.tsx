@@ -3,7 +3,7 @@ import { MAINTENANCE_KINDS, MAINTENANCE_KIND_LABELS, maintenanceItemLabel } from
 import type { FormProps } from '../../app/formRequest';
 import { useServices } from '../../app/services';
 import { useVehicleContext } from '../../app/vehicleContext';
-import { ChipSelect } from '../../components/ChipSelect';
+import { ChipSelect } from '@ponywen0819/ui-kit';
 import { FormLayout, MoreFieldsButton } from '../../components/FormLayout';
 import { NumberInput, TextArea, TextInput } from '../../components/NumberInput';
 import { formatKm, formatNumber } from '../../lib/format';
@@ -78,6 +78,7 @@ export function MaintenanceForm(props: FormProps<Extract<FormProps['request'], {
       <div className="field">
         <span className="field-label">類型</span>
         <ChipSelect
+          label="類型"
           options={MAINTENANCE_KINDS.map((k) => ({ value: k, label: MAINTENANCE_KIND_LABELS[k] }))}
           selected={[values.kind]}
           onToggle={(k) => setField('kind', k)}
@@ -86,14 +87,15 @@ export function MaintenanceForm(props: FormProps<Extract<FormProps['request'], {
       <div className={`field${errors.items ? ' has-error' : ''}`}>
         <span className="field-label">項目{form.dueKeys.length > 0 ? '（● 即將到期，已預先勾選）' : ''}</span>
         <ChipSelect
-          ariaLabel="保養項目"
+          label="保養項目"
           options={form.itemOptions}
           selected={values.items}
           hinted={form.dueKeys}
+          hintLabel="即將到期"
           onToggle={form.toggleItem}
         />
         {errors.items ? (
-          <div className="field-error" role="alert">
+          <div className="ui-field-error" role="alert">
             {errors.items}
           </div>
         ) : null}
