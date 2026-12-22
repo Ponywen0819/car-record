@@ -19,7 +19,7 @@ import { useExporters, type CsvTable } from './useExporters';
 import { useIsDesktop } from '../../hooks/useMediaQuery';
 import { RowActions } from '../../components/RowActions';
 
-function VehicleRow(props: { vehicle: Vehicle; current: boolean }) {
+export function VehicleRow(props: { vehicle: Vehicle; current: boolean }) {
   const { vehicle: v } = props;
   const { db } = useServices();
   const { vehicles, setCurrentId } = useVehicleSelection();
@@ -72,7 +72,13 @@ function VehicleRow(props: { vehicle: Vehicle; current: boolean }) {
         subtitle={[v.plate, v.brand, v.model, FUEL_TYPE_LABELS[v.fuelType]].filter(Boolean).join(' · ')}
         trailing={
           <>
-            <button type="button" className="plain-button" style={{ padding: '0 12px' }} onClick={edit}>
+            <button
+              type="button"
+              className="plain-button"
+              style={{ padding: '0 12px' }}
+              aria-label={`編輯 ${v.name}`}
+              onClick={edit}
+            >
               編輯
             </button>
             {desktop ? <RowActions actions={[{ label: '刪除', onClick: remove, tone: 'danger' }]} /> : null}

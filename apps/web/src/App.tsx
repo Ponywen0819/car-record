@@ -78,7 +78,7 @@ function Shell() {
   useKeyboardShortcuts();
   return (
     <AppFrame wide={desktop} sideNav={<DesktopNav />} tabBar={<MainTabBar />}>
-      <TabOutlet tabs={TABS}>
+      <TabOutlet tabs={TABS} redirectUnknownTo="/home">
         <Route exact path="/records/:table/:id" component={EditRecordPage} />
         <Route exact path="/add/:kind" component={AddRoute} />
         <Route exact path="/">
