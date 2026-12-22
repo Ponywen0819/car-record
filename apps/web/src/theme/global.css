@@ -61,10 +61,6 @@ select {
   height: 100dvh;
 }
 
-.page-pad {
-  padding: 12px 16px calc(24px + var(--safe-bottom));
-}
-
 .section-title {
   margin: 20px 16px 6px;
   /* 44px 點擊高度：section 內的「新增／全部」等動作是拇指常用目標（SPEC §5.1） */

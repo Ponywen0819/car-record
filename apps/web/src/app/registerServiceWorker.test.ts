@@ -1,7 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   confirmSwUpdate,
-  isSwUpdateAvailable,
   registerServiceWorker,
   SW_UPDATE_EVENT,
 } from './registerServiceWorker';
@@ -87,7 +86,6 @@ describe('registerServiceWorker', () => {
     try {
       await registerServiceWorker({ serviceWorker: container } as unknown as Navigator, () => {});
       expect(seen).toHaveBeenCalledTimes(1);
-      expect(isSwUpdateAvailable()).toBe(true);
     } finally {
       window.removeEventListener(SW_UPDATE_EVENT, seen);
     }

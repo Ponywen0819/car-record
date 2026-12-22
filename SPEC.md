@@ -215,7 +215,7 @@ interface ReminderRule {
 | 手機端儲存 | **Dexie.js**（IndexedDB 封裝） | 存放 server 資料的快取和離線待上傳佇列（outbox）；`liveQuery` 讓畫面自動更新 |
 | 離線與快取 | **vite-plugin-pwa**（Workbox） | 自動產生 Service Worker 和 manifest |
 | 圖表 | **Chart.js**（react-chartjs-2） | 輕量，觸控提示框可用 |
-| 日期處理 | **date-fns** | 可以只引入用到的函式 |
+| 日期處理 | **自建 `domain/dates.ts`** | ISO 日期字串的運算（月份加減、天數比較），不引入外部日期套件 |
 | 條碼辨識 | **zxing-wasm** | 在手機端離線解析台灣電子發票證明聯的左右兩個 QR code（含 Big5 編碼品項），不儲存或上傳照片 |
 | Server | **Node.js + Hono** | 輕量、TypeScript 原生；同一個 server 提供網頁檔案和 API |
 | Server 資料庫 | **PostgreSQL**（`pg` 驅動，純 JS） | 使用自家既有的 Postgres，用 `pg_dump` 備份；啟動時自動建立／升級資料表。所有資料表共用一張通用的 `records` 表（JSONB），由 zod 驗證。測試用 PGlite（編譯成 WASM 的 Postgres） |

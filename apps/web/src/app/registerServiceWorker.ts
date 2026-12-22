@@ -22,11 +22,6 @@ let registration: ServiceWorkerRegistration | null = null;
 let confirmed = false;
 let pollTimer: ReturnType<typeof setInterval> | undefined;
 
-/** True while a new worker is waiting for the user's confirmation. */
-export function isSwUpdateAvailable(): boolean {
-  return registration?.waiting != null;
-}
-
 /**
  * The user confirmed the pending update: tell the waiting worker to take control.
  * The controllerchange handler then reloads this page once.
