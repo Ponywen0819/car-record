@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Spinner } from '@ponywen0819/ui-kit';
 import { useSyncStatus } from '../../app/services';
-import { firstRunState } from './firstRun';
+import { firstRunState, firstRunView } from './firstRun';
 import { OnboardingPage } from './OnboardingPage';
 import { SyncFailedPage } from './SyncFailedPage';
 
@@ -13,12 +13,12 @@ import { SyncFailedPage } from './SyncFailedPage';
 export function FirstRunGate() {
   const status = useSyncStatus();
   const [proceedOffline, setProceedOffline] = useState(false);
-  const state = firstRunState(status);
+  const view = firstRunView(firstRunState(status), proceedOffline);
 
-  if (state === 'syncFailed' && !proceedOffline) {
+  if (view === 'syncFailed') {
     return <SyncFailedPage onProceedOffline={() => setProceedOffline(true)} />;
   }
-  if (state === 'initializing') {
+  if (view === 'initializing') {
     return (
       <div className="splash">
         <Spinner />
