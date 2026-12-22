@@ -21,6 +21,9 @@ const DAYS_IN_MONTH = [31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
 export function isValidISODate(s: string): boolean {
   if (!DATE_RE.test(s)) return false;
   const y = Number(s.slice(0, 4));
+  // Date.UTC (used by dates.ts) maps years 0-99 to 1900+y, so a saved "0026-…"
+  // would be read back as 1926. Reject the ambiguous range at the form boundary.
+  if (y < 100) return false;
   const m = Number(s.slice(5, 7));
   const d = Number(s.slice(8, 10));
   if (m < 1 || m > 12 || d < 1) return false;

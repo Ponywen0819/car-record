@@ -38,6 +38,15 @@ describe('toCsv', () => {
     ]);
     expect(csv).toBe(`${BOM}"full, tank",items\r\ntrue,"[""x"",""y""]"\r\n`);
   });
+
+  it('neutralizes formula-injection prefixes on text cells', () => {
+    const col = [{ key: 'note', header: 'n' }];
+    expect(toCsv([{ note: '=cmd|calc' }], col)).toBe(`${BOM}n\r\n'=cmd|calc\r\n`);
+    expect(toCsv([{ note: '+1' }], col)).toBe(`${BOM}n\r\n'+1\r\n`);
+    expect(toCsv([{ note: '@SUM(A1)' }], col)).toBe(`${BOM}n\r\n'@SUM(A1)\r\n`);
+    // Numbers are inert: no quote prefix.
+    expect(toCsv([{ cost: -5 }], [{ key: 'cost', header: 'n' }])).toBe(`${BOM}n\r\n-5\r\n`);
+  });
 });
 
 const tables = (): ExportSnapshot['tables'] => ({

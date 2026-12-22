@@ -30,4 +30,10 @@ describe('isValidISODate', () => {
     expect(isValidISODate('20260222')).toBe(false);
     expect(isValidISODate('')).toBe(false);
   });
+
+  it('rejects years below 100 that Date.UTC would silently shift to 1900+y', () => {
+    expect(isValidISODate('0026-01-01')).toBe(false);
+    expect(isValidISODate('0099-12-31')).toBe(false);
+    expect(isValidISODate('0100-01-01')).toBe(true); // year 100 is representable as-is
+  });
 });

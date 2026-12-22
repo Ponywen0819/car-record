@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useServices } from '../app/services';
 import { useNotify } from '../app/useNotify';
-import { getApiToken, setApiToken } from '../app/prefs';
+import { getApiToken, isValidApiToken, setApiToken } from '../app/prefs';
 
 /**
  * API token input (only needed when the server has API_TOKEN configured — SPEC §4.2).
@@ -30,8 +30,13 @@ export function ApiTokenField() {
         type="button"
         className="plain-button"
         onClick={() => {
+          const t = token.trim();
+          if (t && !isValidApiToken(t)) {
+            notify.toast('Token 不能包含非 ASCII 字元，請確認沒有貼錯');
+            return;
+          }
           setApiToken(token);
-          notify.toast(token.trim() ? '已儲存 Token' : '已清除 Token');
+          notify.toast(t ? '已儲存 Token' : '已清除 Token');
           void engine.syncNow();
         }}
       >
