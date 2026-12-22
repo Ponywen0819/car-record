@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   confirmSwUpdate,
+  hasWaitingUpdate,
   registerServiceWorker,
   SW_UPDATE_EVENT,
 } from './registerServiceWorker';
@@ -71,6 +72,28 @@ describe('registerServiceWorker', () => {
     container.dispatchEvent(new Event('controllerchange'));
     container.dispatchEvent(new Event('controllerchange'));
     expect(reload).toHaveBeenCalledTimes(1);
+  });
+
+  it('reloads after confirming an update that appeared during the very first session', async () => {
+    // hadController is false at registration (first-ever visit), but an update
+    // installs and the user confirms it in the same session — the page must still
+    // reload, otherwise the old bundle keeps running against a worker that has
+    // already purged the chunks it lazy-loads.
+    const { container } = fakeSw({ hasController: false, waiting: true });
+    const reload = vi.fn();
+    await registerServiceWorker({ serviceWorker: container } as unknown as Navigator, reload);
+    expect(confirmSwUpdate()).toBe(true);
+    container.dispatchEvent(new Event('controllerchange'));
+    expect(reload).toHaveBeenCalledTimes(1);
+  });
+
+  it('hasWaitingUpdate reports whether a worker is waiting right now', async () => {
+    const waiting = fakeSw({ hasController: true, waiting: true });
+    await registerServiceWorker({ serviceWorker: waiting.container } as unknown as Navigator, () => {});
+    expect(hasWaitingUpdate()).toBe(true);
+    const idle = fakeSw({ hasController: true });
+    await registerServiceWorker({ serviceWorker: idle.container } as unknown as Navigator, () => {});
+    expect(hasWaitingUpdate()).toBe(false);
   });
 
   it('confirmSwUpdate is false without a waiting worker', async () => {

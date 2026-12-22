@@ -34,18 +34,24 @@ export function confirmSwUpdate(): boolean {
   return true;
 }
 
+/** True when a worker is waiting to take control — an update the user can confirm. */
+export function hasWaitingUpdate(): boolean {
+  return registration?.waiting != null;
+}
+
 export async function registerServiceWorker(
   nav: Navigator = navigator,
   reload: () => void = () => window.location.reload(),
 ): Promise<void> {
   const sw = nav.serviceWorker;
   if (!sw) return;
-  const hadController = sw.controller !== null && sw.controller !== undefined;
   confirmed = false; // a fresh registration means a fresh consent state
   let reloading = false;
   sw.addEventListener('controllerchange', () => {
     // Only reload for an update the user confirmed here; never destroy a form silently.
-    if (!hadController || reloading || !confirmed) return;
+    // `confirmed` is per-tab and starts false, so a first install (no update to
+    // confirm) and an activation caused by another tab both leave it false → no reload.
+    if (reloading || !confirmed) return;
     reloading = true;
     reload();
   });
