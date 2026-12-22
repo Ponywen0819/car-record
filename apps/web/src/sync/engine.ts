@@ -358,7 +358,11 @@ export function createSyncEngine(options: SyncEngineOptions): SyncEngine {
             .equals(record.id)
             .filter((e) => (e.status === 'pending' || e.status === 'failed') && e.table === tableName)
             .count();
-          if (hasLocalIntent > 0) continue; // unsynced local intent (pending or failed) wins
+          // Local-first: any unsynced intent (pending OR failed) for this record wins, so
+          // the remote edit is skipped — and the cursor below still advances past it, so a
+          // skipped remote version is never re-fetched. Accepted client-side limitation;
+          // see SPEC §4.5「本機變更優先」.
+          if (hasLocalIntent > 0) continue;
           const table = db.tableFor(tableName);
           const cached = await table.get(record.id);
           if (cached?.rev !== undefined && typeof record.rev === 'number' && cached.rev > record.rev) continue;
