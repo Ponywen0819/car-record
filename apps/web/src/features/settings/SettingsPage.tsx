@@ -14,6 +14,7 @@ import { formatNumber } from '../../lib/format';
 import { errorMessage, toDraft } from '../forms/formKit';
 import { deleteWithUndo } from '../dashboard/undoableActions';
 import { CSV_COLUMNS, TABLE_LABELS } from './exportModel';
+import { SyncFailures, useFailedEntries } from './SyncFailures';
 import { useExporters, type CsvTable } from './useExporters';
 import { useIsDesktop } from '../../hooks/useMediaQuery';
 import { RowActions } from '../../components/RowActions';
@@ -143,6 +144,7 @@ function DeadlineRow(props: { deadline: Deadline }) {
 function SyncSection() {
   const { engine } = useServices();
   const status = useSyncStatus();
+  const failedEntries = useFailedEntries();
   const notify = useNotify();
   const [token, setToken] = useState(() => getApiToken() ?? '');
   const [persisted, setPersisted] = useState<boolean | null>(null);
@@ -165,13 +167,8 @@ function SyncSection() {
           title="狀態"
           subtitle={`${info.label}${status.lastSyncAt ? ` · 上次同步 ${new Date(status.lastSyncAt).toLocaleString('zh-TW')}` : ''}`}
         />
+        <SyncFailures entries={failedEntries} onRetry={() => void engine.retryFailed()} />
         <ListItem title={<span className="action-primary">立即同步</span>} onClick={() => void engine.syncNow()} />
-        {status.failed > 0 ? (
-          <ListItem
-            title={<span className="action-danger">重試 {status.failed} 筆失敗的變更</span>}
-            onClick={() => void engine.retryFailed()}
-          />
-        ) : null}
         <ListItem title="API Token（選用）" subtitle="server 有設定 API_TOKEN 時才需要" />
         <li style={{ padding: '0 16px 12px' }}>
           <div className="button-row">
