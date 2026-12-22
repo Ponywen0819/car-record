@@ -223,8 +223,6 @@ interface ReminderRule {
 | 專案結構 | **pnpm workspace（monorepo）** | web、server、shared 放在同一個 repo |
 | 部署 | **Docker**（單一容器） | 純 HTTP，HTTPS 由外部處理，詳見 4.4 |
 
-> **替代方案**：如果覺得 Ionic 太重或樣式不好改，可以改用 **Tailwind CSS + Konsta UI**（iOS 風格元件）+ **Framer Motion**（動畫）+ **@use-gesture/react**（手勢）。彈性較高，但手勢要自己處理。
-
 ### 4.2 架構
 
 ```
@@ -417,7 +415,6 @@ GET  /api/sync/pull?since=<cursor> → 取回其他裝置的變更，更新快�
 | 首頁車輛卡片 | 左右滑 | 切換車輛（多台車時） |
 | 統計圖表 | 左右滑 | 切換期間（月／年） |
 | 統計圖表 | 點或拖曳 | 顯示該點數值 |
-| 子頁面 | 從左緣右滑 | 返回上一頁（Ionic 內建） |
 
 **原則**：
 - 所有手勢都有對應的按鈕或長按選單作為備援，避免功能藏起來找不到
@@ -490,7 +487,7 @@ App 需要支援的網址路由：`/add/fuel`、`/add/maintenance`、`/add/expen
 | 無背景執行（不支援 Background Sync） | 不能在背景追蹤 GPS；App 關閉時也無法同步 | 里程改用推估；同步只在 App 開著時進行（見 4.5 的同步時機） |
 | 不支援震動 | 沒有觸覺回饋 | 用視覺回饋代替 |
 | 不支援 manifest shortcuts／share target | 不能長按 App 圖示出現選單，也不能從其他 App 分享進來 | 用「捷徑」App 加網址路由代替 |
-| 返回手勢支援不一致 | Standalone 模式下的系統返回手勢不可靠 | 由 Ionic 路由自行處理從左緣滑動返回 |
+| 返回手勢支援不一致 | Standalone 模式下的系統返回手勢不可靠 | 子頁面與表單提供內建返回按鈕，以 react-router history 返回（goBack 或 replace 回上層），不依賴系統手勢 |
 
 > ⚠️ `.ics` 下載在 Standalone 模式下的行為要實際在 iPhone 上測試。如果無法直接加入行事曆，就改用分享面板匯出。
 
