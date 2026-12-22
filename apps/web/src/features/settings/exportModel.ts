@@ -101,10 +101,22 @@ export const CSV_COLUMNS: Record<'fuel' | 'maintenance' | 'expenses' | 'vehicles
 
 const yesNo = (b: boolean) => (b ? '是' : '否');
 
-/** Flatten records into CSV-friendly rows (labels instead of keys). */
+/**
+ * Flatten records into CSV-friendly rows (labels instead of keys).
+ * Records whose vehicle is not in the given (active) list are dropped — CSV is
+ * user-facing, so orphans of deleted vehicles must not appear (the JSON backup
+ * keeps everything, faithful to the cache).
+ */
 export function csvRows(table: TableName, records: AnyRecord[], vehicles: Vehicle[]): Record<string, unknown>[] {
   const vName = (id: string) => vehicles.find((v) => v.id === id)?.name ?? id;
-  return records.map((rec) => {
+  const activeIds = new Set(vehicles.map((v) => v.id));
+  const rows =
+    table === 'vehicles'
+      ? records
+      : records.filter((rec) =>
+          activeIds.has((rec as FuelRecord | MaintenanceRecord | ExpenseRecord | ReminderRule | Deadline).vehicleId),
+        );
+  return rows.map((rec) => {
     switch (table) {
       case 'fuel': {
         const r = rec as FuelRecord;
