@@ -10,6 +10,7 @@ import { DesktopNav, useKeyboardShortcuts } from './app/DesktopNav';
 import { TabOutlet } from './app/TabOutlet';
 import { useIsDesktop } from './hooks/useMediaQuery';
 import { ErrorBoundary } from './app/ErrorBoundary';
+import { SwUpdatePrompt } from './app/SwUpdatePrompt';
 import { updateAppBadge } from './app/appBadge';
 import type { AddKind } from './app/deepLink';
 import { badgeCount } from './features/dashboard/dashboardModel';
@@ -107,6 +108,7 @@ export default function App(props: { services: Services; initialAdd?: AddKind | 
   return (
     <OverlayProvider>
       <ErrorBoundary>
+        <SwUpdatePrompt />
         <ServicesProvider services={props.services}>
           <VehicleSelectionProvider loading={<Splash />}>
             <Main initialAdd={props.initialAdd ?? null} />

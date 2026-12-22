@@ -172,7 +172,7 @@ afterEach(() => {
 });
 
 describe('SW install & activate', () => {
-  it('precaches deduplicated manifest entries and calls skipWaiting', async () => {
+  it('precaches deduplicated manifest entries and leaves the new worker waiting', async () => {
     const { caches, fetchSpy, skipWaiting, handler } = makeHarness();
     await handler.handleInstall();
 
@@ -181,7 +181,7 @@ describe('SW install & activate', () => {
     expect(precache.entries.has(`${ORIGIN}/index.html?__WB_REVISION__=rev-html-1`)).toBe(true);
     expect(precache.entries.has(`${ORIGIN}/assets/index-abc123.js`)).toBe(true);
     expect(fetchSpy).toHaveBeenCalledTimes(7);
-    expect(skipWaiting).toHaveBeenCalledTimes(1);
+    expect(skipWaiting).not.toHaveBeenCalled();
   });
 
   it('reuses already-cached entries on subsequent installs without re-fetching them', async () => {

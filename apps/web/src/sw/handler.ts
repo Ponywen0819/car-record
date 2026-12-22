@@ -17,6 +17,7 @@ export interface SwDeps {
   origin: string;
   caches: CacheStorage;
   fetch: (input: RequestInfo | URL, init?: RequestInit) => Promise<Response>;
+  /** Must never be called by handleInstall — activation is user-gated via SKIP_WAITING (see sw.ts). */
   skipWaiting?: () => Promise<void> | void;
   clientsClaim?: () => Promise<void> | void;
   navTimeoutMs?: number;
@@ -108,7 +109,9 @@ export function createSwHandler(manifest: readonly ManifestItem[], deps: SwDeps)
         await cache.put(key, res);
       }),
     );
-    await deps.skipWaiting?.();
+    // No skipWaiting here on purpose: the new worker must wait so an open page is never
+    // reloaded under the user. Activation happens via the SKIP_WAITING message (sw.ts)
+    // after the user confirms the update prompt (registerServiceWorker.confirmSwUpdate).
   }
 
   async function handleActivate(): Promise<void> {
