@@ -6,9 +6,9 @@ import { useServices, useSyncStatus } from '../../app/services';
 import { useVehicleContext, useVehicleSelection } from '../../app/vehicleContext';
 import { useFormSheet } from '../../app/FormSheet';
 import { useNotify } from '../../app/useNotify';
-import { getApiToken, setApiToken } from '../../app/prefs';
 import { saveRecord, type Draft } from '../../db/repository';
 import { syncChipInfo } from '../../components/SyncChip';
+import { ApiTokenField } from '../../components/ApiTokenField';
 import { useLongPress } from '../../hooks/useLongPress';
 import { formatNumber } from '../../lib/format';
 import { errorMessage, toDraft } from '../forms/formKit';
@@ -145,8 +145,6 @@ function SyncSection() {
   const { engine } = useServices();
   const status = useSyncStatus();
   const failedEntries = useFailedEntries();
-  const notify = useNotify();
-  const [token, setToken] = useState(() => getApiToken() ?? '');
   const [persisted, setPersisted] = useState<boolean | null>(null);
   const info = syncChipInfo(status);
 
@@ -171,29 +169,7 @@ function SyncSection() {
         <ListItem title={<span className="action-primary">立即同步</span>} onClick={() => void engine.syncNow()} />
         <ListItem title="API Token（選用）" subtitle="server 有設定 API_TOKEN 時才需要" />
         <li style={{ padding: '0 16px 12px' }}>
-          <div className="button-row">
-            <input
-              className="ui-input"
-              type="password"
-              autoComplete="off"
-              aria-label="API Token"
-              value={token}
-              placeholder="未設定"
-              onChange={(e) => setToken(e.target.value)}
-              style={{ flex: 3 }}
-            />
-            <button
-              type="button"
-              className="plain-button"
-              onClick={() => {
-                setApiToken(token);
-                notify.toast(token.trim() ? '已儲存 Token' : '已清除 Token');
-                void engine.syncNow();
-              }}
-            >
-              儲存
-            </button>
-          </div>
+          <ApiTokenField />
         </li>
         {persisted !== null ? (
           <li className="ui-item" style={{ padding: '10px 16px' }}>

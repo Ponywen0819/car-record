@@ -20,7 +20,7 @@ import { EditRecordPage } from './features/records/EditRecordPage';
 import { StatsPage } from './features/stats/StatsPage';
 import { SettingsPage } from './features/settings/SettingsPage';
 import { RemindersPage } from './features/reminders/RemindersPage';
-import { OnboardingPage } from './features/onboarding/OnboardingPage';
+import { FirstRunGate } from './features/onboarding/FirstRunGate';
 
 function Splash() {
   return (
@@ -91,7 +91,9 @@ function Shell() {
 
 function Main(props: { initialAdd: AddKind | null }) {
   const { current } = useVehicleSelection();
-  if (!current) return <OnboardingPage />;
+  // No local vehicle yet: the first-run gate waits for the first sync, or offers a
+  // way out, instead of inviting a possibly-duplicate vehicle right away.
+  if (!current) return <FirstRunGate />;
   return (
     <VehicleStateProvider vehicleId={current.id} loading={<Splash />}>
       <AppBadge />
