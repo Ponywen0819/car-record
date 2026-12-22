@@ -32,6 +32,15 @@ describe('ApiTokenField', () => {
     expect(engine.syncNow).toHaveBeenCalledTimes(1);
   });
 
+  it('rejects a token with non-ASCII characters instead of saving or syncing', () => {
+    const engine = setup();
+    fireEvent.change(screen.getByLabelText('API Token'), { target: { value: 'tokén' } });
+    fireEvent.click(screen.getByRole('button', { name: '儲存' }));
+    expect(getApiToken()).toBeUndefined();
+    expect(engine.syncNow).not.toHaveBeenCalled();
+    expect(screen.getByRole('status')).toHaveTextContent('非 ASCII');
+  });
+
   it('saves an empty field as "no token" and says so', () => {
     setApiToken('old-token');
     setup();
