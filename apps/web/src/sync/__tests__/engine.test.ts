@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { PUSH_MAX_MUTATIONS, type Vehicle } from '@car-record/shared';
 import { META_CURSOR, META_LAST_SYNC_AT } from '../../db/db';
-import { importRecords, saveRecord } from '../../db/repository';
+import { importRecords, saveRecord, softDelete } from '../../db/repository';
 import { fuelDraft, vehicleDraft } from '../../db/__tests__/fixtures';
 import { backoffDelay, createSyncEngine } from '../engine';
 import { makeHarness, recorder, type Harness } from './helpers';
@@ -108,21 +108,37 @@ describe('offline queueing', () => {
     expect(server.get('vehicles', b.id)).toBeDefined();
   });
 
-  it('pushes several offline edits of one record in order; last edit wins on the server', async () => {
+  it('collapses several offline edits of one record into a single push; the server only ever sees the latest', async () => {
     const { db, server, engine, net } = setup();
     net.online = false;
     const v = await saveRecord(db, 'vehicles', vehicleDraft({ name: 'v1' }), 1);
     await saveRecord(db, 'vehicles', { ...v, name: 'v2' }, 2);
     await saveRecord(db, 'vehicles', { ...v, name: 'v3' }, 3);
     expect(engine.getStatus().pending).toBe(0); // not refreshed yet (no sync / not started)
-    expect((await engine.syncNow()).pending).toBe(3);
+    // One entry per record: the latest intent replaces the earlier ones.
+    expect((await engine.syncNow()).pending).toBe(1);
 
     net.online = true;
     await engine.syncNow();
-    expect(server.applied.map((m) => (m.record as Vehicle).name)).toEqual(['v1', 'v2', 'v3']);
-    expect(server.get('vehicles', v.id)).toMatchObject({ name: 'v3', rev: 3 });
-    expect(await db.vehicles.get(v.id)).toMatchObject({ name: 'v3', rev: 3 });
+    expect(server.applied.map((m) => (m.record as Vehicle).name)).toEqual(['v3']);
+    expect(server.get('vehicles', v.id)).toMatchObject({ name: 'v3', rev: 1 });
+    expect(await db.vehicles.get(v.id)).toMatchObject({ name: 'v3', rev: 1 });
     expect(await db.outbox.count()).toBe(0);
+  });
+
+  it('an offline add → delete pushes a single mutation carrying deletedAt', async () => {
+    const { db, server, engine, net } = setup();
+    net.online = false;
+    const v = await saveRecord(db, 'vehicles', vehicleDraft(), 1);
+    await softDelete(db, 'vehicles', v.id, 2);
+    net.online = true;
+    await engine.syncNow();
+    const pushes = server.requestsTo('/api/sync/push');
+    expect(pushes).toHaveLength(1);
+    const muts = (pushes[0]!.body as { mutations: unknown[] }).mutations;
+    expect(muts).toHaveLength(1);
+    expect((muts[0] as { record: { deletedAt?: number } }).record.deletedAt).toBe(2);
+    expect(server.get('vehicles', v.id)).toMatchObject({ deletedAt: 2 });
   });
 
   it(`pushes in batches of at most ${PUSH_MAX_MUTATIONS}`, async () => {
@@ -171,6 +187,23 @@ describe('push results', () => {
     const retried = await engine.retryFailed();
     expect(retried).toMatchObject({ state: 'idle', pending: 0, failed: 0 });
     expect(server.get('vehicles', v.id)).toBeDefined();
+    expect(await db.outbox.count()).toBe(0);
+  });
+
+  it('retryFailed drops a failed entry whose record was superseded by a newer cached version', async () => {
+    const { db, server, engine } = setup();
+    const v = await saveRecord(db, 'vehicles', vehicleDraft({ name: 'old' }), 1);
+    server.rejectMutation = () => 'nope';
+    await engine.syncNow();
+    expect((await db.outbox.toArray())[0]?.status).toBe('failed');
+    // A newer version of the record is in the cache (pulled from another device, or legacy
+    // state from before the replacement rule). Retrying must NOT replay the stale payload.
+    await db.vehicles.update(v.id, { name: 'newer', updatedAt: 2 });
+    server.rejectMutation = null;
+    await engine.retryFailed();
+    expect(server.requestsTo('/api/sync/push')).toHaveLength(1); // only the original failed push
+    expect(server.get('vehicles', v.id)).toBeUndefined(); // 'old' never reached the server
+    expect((await db.vehicles.get(v.id))?.name).toBe('newer');
     expect(await db.outbox.count()).toBe(0);
   });
 
@@ -368,6 +401,19 @@ describe('pull', () => {
     await engine.syncNow();
     expect(server.get('vehicles', v.id)).toMatchObject({ name: 'local' });
     expect(await db.vehicles.get(v.id)).toMatchObject({ name: 'local', rev: server.rev });
+  });
+
+  it('pull keeps the local version while its entry is failed (unsynced intent wins)', async () => {
+    const { db, server, engine } = setup();
+    const v = await saveRecord(db, 'vehicles', vehicleDraft({ name: 'mine' }), 1);
+    server.rejectMutation = () => 'nope';
+    await engine.syncNow();
+    expect((await db.outbox.toArray())[0]?.status).toBe('failed');
+    // Another device changes the record on the server.
+    server.seed('vehicles', { ...v, name: 'theirs', updatedAt: 5 });
+    await engine.syncNow();
+    expect((await db.vehicles.get(v.id))?.name).toBe('mine'); // local intent protected
+    expect((await db.outbox.toArray())[0]?.status).toBe('failed'); // still visible, not lost
   });
 
   it('overwrites the cache with remote changes otherwise', async () => {
