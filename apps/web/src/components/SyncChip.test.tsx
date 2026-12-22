@@ -35,4 +35,15 @@ describe('<SyncChip>', () => {
     await userEvent.click(btn);
     expect(onTap).toHaveBeenCalledTimes(1);
   });
+
+  it('failed state: the tap aria-label offers the failure details instead of "sync now"', () => {
+    render(<SyncChip status={s({ failed: 2 })} onTap={vi.fn()} />);
+    const btn = screen.getByRole('button', { name: /2 筆上傳失敗/ });
+    expect(btn.getAttribute('aria-label')).toContain('查看');
+  });
+
+  it('non-failed states keep the sync-now aria-label', () => {
+    render(<SyncChip status={s({ pending: 1 })} onTap={vi.fn()} />);
+    expect(screen.getByRole('button').getAttribute('aria-label')).toContain('立即同步');
+  });
 });

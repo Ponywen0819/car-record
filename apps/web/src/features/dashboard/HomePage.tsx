@@ -1,6 +1,6 @@
 import { useRef } from 'react';
 import { Page, PageHeader } from '@ponywen0819/ui-kit';
-import { Link } from 'react-router-dom';
+import { Link, useHistory } from 'react-router-dom';
 import { useServices, useSyncStatus } from '../../app/services';
 import { useVehicleContext, useVehicleSelection } from '../../app/vehicleContext';
 import { useFormSheet } from '../../app/FormSheet';
@@ -117,6 +117,7 @@ function EconomyCard() {
 export function HomePage() {
   const { engine } = useServices();
   const status = useSyncStatus();
+  const history = useHistory();
   const { state } = useVehicleContext();
   const sheet = useFormSheet();
   const desktop = useIsDesktop();
@@ -197,7 +198,15 @@ export function HomePage() {
         <PageHeader
           title="首頁"
           // desktop: the sync chip lives in the side nav
-          end={desktop ? null : <SyncChip status={status} onTap={() => void engine.syncNow()} />}
+          end={
+            desktop ? null : (
+              <SyncChip
+                status={status}
+                // failed uploads need the details page — a plain sync would be a no-op
+                onTap={status.failed > 0 ? () => history.push('/settings') : () => void engine.syncNow()}
+              />
+            )
+          }
         />
       }
     >

@@ -4,7 +4,7 @@ import { lastValue, type ReceiptInvoiceFill } from '../../domain';
 import { saveRecord, type Draft } from '../../db/repository';
 import { compact, formatInputNumber, isBlank } from '../../lib/format';
 import {
-  DATE_RE,
+  isValidISODate,
   readNumber,
   trimOrUndefined,
   useFormState,
@@ -108,7 +108,7 @@ export function useExpenseForm(o: UseExpenseFormOptions) {
 
   const submit = useCallback(async (): Promise<SubmitResult<ExpenseRecord>> => {
     const errors: Record<string, string> = {};
-    if (!DATE_RE.test(values.date)) errors.date = '請選擇日期';
+    if (!isValidISODate(values.date)) errors.date = '請選擇日期';
     const cost = readNumber(values.cost, 'cost', errors, { required: '請輸入金額' });
     const odometer = readNumber(values.odometer, 'odometer', errors);
     const everyMonths = values.recurring

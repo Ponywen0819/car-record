@@ -12,13 +12,6 @@ import type { FormRequest } from '../../app/formRequest';
 
 export type RecordTable = 'fuel' | 'maintenance' | 'expenses';
 export type RecordFilter = 'all' | RecordTable;
-export type EntryKind = 'fuel' | 'maintenance' | 'expense';
-
-export type RecordOf<T extends RecordTable> = T extends 'fuel'
-  ? FuelRecord
-  : T extends 'maintenance'
-    ? MaintenanceRecord
-    : ExpenseRecord;
 
 export type RecordRow =
   | (RowBase & { table: 'fuel'; record: FuelRecord })
@@ -32,10 +25,6 @@ interface RowBase {
   title: string;
   detail: string;
   cost?: number;
-}
-
-export function tableToFormKind(table: RecordTable): EntryKind {
-  return table === 'expenses' ? 'expense' : table;
 }
 
 /** Edit a record in the form dialog (desktop; the phone opens /records/:table/:id). */

@@ -40,6 +40,20 @@ describe('csvRows', () => {
     expect(CSV_COLUMNS.fuel.map((c) => c.header)).toContain('日期');
     expect(Object.keys(CSV_COLUMNS)).toEqual(['fuel', 'maintenance', 'expenses', 'vehicles', 'reminderRules', 'deadlines']);
   });
+
+  it('drops records whose vehicle is not in the active list (deleted vehicles)', () => {
+    const fuelRec = (id: string, vehicleId: string): FuelRecord => {
+      return { id, vehicleId, date: '2026-11-01', odometer: 100, amount: 10, unitPrice: 30, cost: 300, isFull: true, createdAt: 1, updatedAt: 1 };
+    };
+    const rows = csvRows('fuel', [fuelRec('f1', 'v1'), fuelRec('f2', 'v2')], [vehicle]);
+    expect(rows.map((r) => r.id)).toEqual(['f1']);
+  });
+
+  it('keeps every row for the vehicles table (its records have no vehicleId)', () => {
+    const v2: Vehicle = { ...vehicle, id: 'v2' };
+    const rows = csvRows('vehicles', [vehicle, v2], [vehicle, v2]);
+    expect(rows).toHaveLength(2);
+  });
 });
 
 const rule: ReminderRule = { id: 'r1', vehicleId: 'v1', itemKey: 'engine_oil', label: '機油', everyKm: 5000, enabled: true, createdAt: 1, updatedAt: 1 };

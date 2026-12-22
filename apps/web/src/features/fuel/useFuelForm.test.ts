@@ -123,6 +123,19 @@ describe('submit', () => {
     expect(result.current.errors.amount).toBe('格式不正確');
   });
 
+  it('rejects a date that does not exist on the calendar', async () => {
+    const { result } = setup();
+    act(() => result.current.setField('date', '2026-02-30'));
+    act(() => result.current.setField('amount', '30'));
+    let res: Awaited<ReturnType<typeof result.current.submit>> | undefined;
+    await act(async () => {
+      res = await result.current.submit();
+    });
+    expect(res).toEqual({ ok: false, reason: 'invalid' });
+    expect(result.current.errors.date).toBe('請選擇日期');
+    expect(repo.saveRecord).not.toHaveBeenCalled();
+  });
+
   it('saves a new fuel record through the repository', async () => {
     const { result } = setup();
     act(() => result.current.setField('odometer', '52,410'));

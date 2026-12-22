@@ -6,19 +6,20 @@ import { useServices, useSyncStatus } from '../../app/services';
 import { useVehicleContext, useVehicleSelection } from '../../app/vehicleContext';
 import { useFormSheet } from '../../app/FormSheet';
 import { useNotify } from '../../app/useNotify';
-import { getApiToken, setApiToken } from '../../app/prefs';
 import { saveRecord, type Draft } from '../../db/repository';
 import { syncChipInfo } from '../../components/SyncChip';
+import { ApiTokenField } from '../../components/ApiTokenField';
 import { useLongPress } from '../../hooks/useLongPress';
 import { formatNumber } from '../../lib/format';
 import { errorMessage, toDraft } from '../forms/formKit';
 import { deleteWithUndo } from '../dashboard/undoableActions';
 import { CSV_COLUMNS, TABLE_LABELS } from './exportModel';
+import { SyncFailures, useFailedEntries } from './SyncFailures';
 import { useExporters, type CsvTable } from './useExporters';
 import { useIsDesktop } from '../../hooks/useMediaQuery';
 import { RowActions } from '../../components/RowActions';
 
-function VehicleRow(props: { vehicle: Vehicle; current: boolean }) {
+export function VehicleRow(props: { vehicle: Vehicle; current: boolean }) {
   const { vehicle: v } = props;
   const { db } = useServices();
   const { vehicles, setCurrentId } = useVehicleSelection();
@@ -71,7 +72,13 @@ function VehicleRow(props: { vehicle: Vehicle; current: boolean }) {
         subtitle={[v.plate, v.brand, v.model, FUEL_TYPE_LABELS[v.fuelType]].filter(Boolean).join(' · ')}
         trailing={
           <>
-            <button type="button" className="plain-button" style={{ minHeight: 34, padding: '0 12px' }} onClick={edit}>
+            <button
+              type="button"
+              className="plain-button"
+              style={{ padding: '0 12px' }}
+              aria-label={`編輯 ${v.name}`}
+              onClick={edit}
+            >
               編輯
             </button>
             {desktop ? <RowActions actions={[{ label: '刪除', onClick: remove, tone: 'danger' }]} /> : null}
@@ -143,8 +150,7 @@ function DeadlineRow(props: { deadline: Deadline }) {
 function SyncSection() {
   const { engine } = useServices();
   const status = useSyncStatus();
-  const notify = useNotify();
-  const [token, setToken] = useState(() => getApiToken() ?? '');
+  const failedEntries = useFailedEntries();
   const [persisted, setPersisted] = useState<boolean | null>(null);
   const info = syncChipInfo(status);
 
@@ -165,38 +171,11 @@ function SyncSection() {
           title="狀態"
           subtitle={`${info.label}${status.lastSyncAt ? ` · 上次同步 ${new Date(status.lastSyncAt).toLocaleString('zh-TW')}` : ''}`}
         />
+        <SyncFailures entries={failedEntries} onRetry={() => void engine.retryFailed()} />
         <ListItem title={<span className="action-primary">立即同步</span>} onClick={() => void engine.syncNow()} />
-        {status.failed > 0 ? (
-          <ListItem
-            title={<span className="action-danger">重試 {status.failed} 筆失敗的變更</span>}
-            onClick={() => void engine.retryFailed()}
-          />
-        ) : null}
         <ListItem title="API Token（選用）" subtitle="server 有設定 API_TOKEN 時才需要" />
         <li style={{ padding: '0 16px 12px' }}>
-          <div className="button-row">
-            <input
-              className="ui-input"
-              type="password"
-              autoComplete="off"
-              aria-label="API Token"
-              value={token}
-              placeholder="未設定"
-              onChange={(e) => setToken(e.target.value)}
-              style={{ flex: 3 }}
-            />
-            <button
-              type="button"
-              className="plain-button"
-              onClick={() => {
-                setApiToken(token);
-                notify.toast(token.trim() ? '已儲存 Token' : '已清除 Token');
-                void engine.syncNow();
-              }}
-            >
-              儲存
-            </button>
-          </div>
+          <ApiTokenField />
         </li>
         {persisted !== null ? (
           <li className="ui-item" style={{ padding: '10px 16px' }}>

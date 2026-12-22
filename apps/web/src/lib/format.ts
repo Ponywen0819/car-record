@@ -24,13 +24,6 @@ export function parseDecimal(input: string): number | undefined {
   return Number(s);
 }
 
-/** Like parseDecimal but only whole numbers. */
-export function parseInteger(input: string): number | undefined {
-  const n = parseDecimal(input);
-  if (n === undefined) return undefined;
-  return Number.isInteger(n) ? n : Number.NaN;
-}
-
 export function formatNumber(n: number, digits = 0): string {
   return n.toLocaleString('en-US', { minimumFractionDigits: 0, maximumFractionDigits: digits });
 }

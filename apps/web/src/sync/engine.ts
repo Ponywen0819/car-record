@@ -10,8 +10,9 @@
  *        (1s, 2s, 4s … capped at 5 min) before the next automatic attempt.
  *      - 401 → state 'error', lastError 'unauthorized'.
  *   2. Pull: GET {baseUrl}/api/sync/pull?since=<cursor>&limit=… until hasMore is false.
- *      Put each changed record into the cache EXCEPT records that still have a pending
- *      outbox entry (local changes win until pushed). Save the cursor in meta.
+ *      Put each changed record into the cache EXCEPT records that still have a pending or
+ *      failed outbox entry (unsynced local intent wins until it is resolved).
+ *      Save the cursor in meta.
  *   Concurrent calls share the in-flight run. Never throws: errors go into the status.
  *
  * start(): sync on start, on window 'online', on document 'visibilitychange' → visible,
@@ -75,7 +76,10 @@ export interface SyncEngine {
   getStatus(): SyncStatus;
   /** Called immediately with the current status, then on every change. Returns unsubscribe. */
   subscribe(listener: (status: SyncStatus) => void): () => void;
-  /** Move failed outbox entries back to pending and sync. */
+  /**
+   * Move failed outbox entries back to pending and sync. Entries whose cached record is
+   * already newer (superseded locally or by a pull) are dropped instead of replayed.
+   */
   retryFailed(): Promise<SyncStatus>;
 }
 
@@ -349,12 +353,16 @@ export function createSyncEngine(options: SyncEngineOptions): SyncEngine {
           const record = change.record as AnyRecord | undefined;
           if (!record || typeof record.id !== 'string') continue;
           const tableName = change.table as TableName;
-          const hasPending = await db.outbox
+          const hasLocalIntent = await db.outbox
             .where('recordId')
             .equals(record.id)
-            .filter((e) => e.status === 'pending' && e.table === tableName)
+            .filter((e) => (e.status === 'pending' || e.status === 'failed') && e.table === tableName)
             .count();
-          if (hasPending > 0) continue; // local changes win until pushed
+          // Local-first: any unsynced intent (pending OR failed) for this record wins, so
+          // the remote edit is skipped — and the cursor below still advances past it, so a
+          // skipped remote version is never re-fetched. Accepted client-side limitation;
+          // see SPEC §4.5「本機變更優先」.
+          if (hasLocalIntent > 0) continue;
           const table = db.tableFor(tableName);
           const cached = await table.get(record.id);
           if (cached?.rev !== undefined && typeof record.rev === 'number' && cached.rev > record.rev) continue;
@@ -498,13 +506,25 @@ export function createSyncEngine(options: SyncEngineOptions): SyncEngine {
 
   async function retryFailed(): Promise<SyncStatus> {
     try {
-      await db.outbox
-        .where('status')
-        .equals('failed')
-        .modify((e) => {
-          e.status = 'pending';
-          delete e.lastError;
-        });
+      await db.transaction('rw', [db.outbox, ...recordTables], async () => {
+        const failed = await db.outbox.where('status').equals('failed').toArray();
+        const stale: number[] = [];
+        const retry: number[] = [];
+        for (const e of failed) {
+          // Defense in depth: never replay a payload the cache has already superseded.
+          // Enqueue-time replacement usually removes such entries; this catches legacy
+          // entries and versions that arrived from another device in the meantime.
+          const cached = await db.tableFor(e.table).get(e.recordId);
+          if (cached && cached.updatedAt > e.record.updatedAt) stale.push(e.seq!);
+          else retry.push(e.seq!);
+        }
+        if (stale.length > 0) await db.outbox.where('seq').anyOf(stale).delete();
+        if (retry.length > 0)
+          await db.outbox.where('seq').anyOf(retry).modify((obj) => {
+            obj.status = 'pending';
+            delete obj.lastError;
+          });
+      });
     } catch {
       // fall through: syncNow reports the state
     }

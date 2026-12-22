@@ -44,6 +44,18 @@ describe('useDeadlineForm', () => {
     expect(result.current.errors.dueDate).toBe('請選擇到期日');
   });
 
+  it('rejects a due date that does not exist on the calendar', async () => {
+    const { result } = renderHook(() => useDeadlineForm({ db, vehicle }));
+    act(() => result.current.setField('dueDate', '2026-02-30'));
+    let res: Awaited<ReturnType<typeof result.current.submit>> | undefined;
+    await act(async () => {
+      res = await result.current.submit();
+    });
+    expect(res).toEqual({ ok: false, reason: 'invalid' });
+    expect(result.current.errors.dueDate).toBe('請選擇到期日');
+    expect(repo.saveRecord).not.toHaveBeenCalled();
+  });
+
   it('saves a deadline', async () => {
     const { result } = renderHook(() => useDeadlineForm({ db, vehicle }));
     act(() => result.current.setField('dueDate', '2027-03-01'));

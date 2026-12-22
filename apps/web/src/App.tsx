@@ -10,6 +10,7 @@ import { DesktopNav, useKeyboardShortcuts } from './app/DesktopNav';
 import { TabOutlet } from './app/TabOutlet';
 import { useIsDesktop } from './hooks/useMediaQuery';
 import { ErrorBoundary } from './app/ErrorBoundary';
+import { SwUpdatePrompt } from './app/SwUpdatePrompt';
 import { updateAppBadge } from './app/appBadge';
 import type { AddKind } from './app/deepLink';
 import { badgeCount } from './features/dashboard/dashboardModel';
@@ -19,7 +20,7 @@ import { EditRecordPage } from './features/records/EditRecordPage';
 import { StatsPage } from './features/stats/StatsPage';
 import { SettingsPage } from './features/settings/SettingsPage';
 import { RemindersPage } from './features/reminders/RemindersPage';
-import { OnboardingPage } from './features/onboarding/OnboardingPage';
+import { FirstRunGate } from './features/onboarding/FirstRunGate';
 
 function Splash() {
   return (
@@ -77,7 +78,7 @@ function Shell() {
   useKeyboardShortcuts();
   return (
     <AppFrame wide={desktop} sideNav={<DesktopNav />} tabBar={<MainTabBar />}>
-      <TabOutlet tabs={TABS}>
+      <TabOutlet tabs={TABS} redirectUnknownTo="/home">
         <Route exact path="/records/:table/:id" component={EditRecordPage} />
         <Route exact path="/add/:kind" component={AddRoute} />
         <Route exact path="/">
@@ -90,7 +91,9 @@ function Shell() {
 
 function Main(props: { initialAdd: AddKind | null }) {
   const { current } = useVehicleSelection();
-  if (!current) return <OnboardingPage />;
+  // No local vehicle yet: the first-run gate waits for the first sync, or offers a
+  // way out, instead of inviting a possibly-duplicate vehicle right away.
+  if (!current) return <FirstRunGate />;
   return (
     <VehicleStateProvider vehicleId={current.id} loading={<Splash />}>
       <AppBadge />
@@ -107,6 +110,7 @@ export default function App(props: { services: Services; initialAdd?: AddKind | 
   return (
     <OverlayProvider>
       <ErrorBoundary>
+        <SwUpdatePrompt />
         <ServicesProvider services={props.services}>
           <VehicleSelectionProvider loading={<Splash />}>
             <Main initialAdd={props.initialAdd ?? null} />

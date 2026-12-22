@@ -1,5 +1,5 @@
 import { useRef, type ReactNode } from 'react';
-import { Switch, useLocation } from 'react-router-dom';
+import { Redirect, Route, Switch, useLocation } from 'react-router-dom';
 
 export interface TabDef {
   path: string;
@@ -10,6 +10,8 @@ export interface TabOutletProps {
   tabs: readonly TabDef[];
   /** Non-tab routes rendered when no tab matches the current pathname. */
   children?: ReactNode;
+  /** When set, a pathname matching no tab and no child route redirects here instead of rendering blank. */
+  redirectUnknownTo?: string;
 }
 
 /**
@@ -31,7 +33,14 @@ export function TabOutlet(props: TabOutletProps) {
           </div>
         ) : null,
       )}
-      {activeTab ? null : <Switch>{props.children}</Switch>}
+      {activeTab ? null : (
+        <Switch>
+          {props.children}
+          {props.redirectUnknownTo ? (
+            <Route render={() => <Redirect to={props.redirectUnknownTo!} />} />
+          ) : null}
+        </Switch>
+      )}
     </>
   );
 }

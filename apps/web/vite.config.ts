@@ -9,16 +9,18 @@ export default defineConfig({
     react(),
     themeInit(),
     VitePWA({
+      strategies: 'injectManifest',
+      srcDir: 'src',
+      filename: 'sw.ts',
       registerType: 'autoUpdate',
       // Registered manually in src/app/registerServiceWorker.ts (avoids a workbox-window dependency).
       injectRegister: false,
       includeAssets: ['icons/*.png', 'icons/*.svg'],
       manifest,
-      workbox: {
+      injectManifest: {
+        rollupFormat: 'iife',
         globPatterns: ['**/*.{js,css,html,ico,png,svg,webmanifest,wasm}'],
         maximumFileSizeToCacheInBytes: 3 * 1024 * 1024,
-        navigateFallback: '/index.html',
-        navigateFallbackDenylist: [/^\/api\//, /^\/healthz/],
       },
     }),
   ],

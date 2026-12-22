@@ -54,7 +54,7 @@ export function ReminderRuleForm(props: FormProps<Extract<FormProps['request'], 
           已延後提醒
           {record?.snoozeUntilOdometer !== undefined ? `至 ${record.snoozeUntilOdometer.toLocaleString()} km` : ''}
           {record?.snoozeUntilDate ? ` / ${record.snoozeUntilDate}` : ''}
-          <button type="button" className="plain-button" style={{ marginLeft: 8, minHeight: 32 }} onClick={form.clearSnooze}>
+          <button type="button" className="plain-button" style={{ marginLeft: 8, minHeight: 40, verticalAlign: 'middle' }} onClick={form.clearSnooze}>
             取消延後
           </button>
         </div>

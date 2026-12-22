@@ -25,12 +25,14 @@ export function syncChipInfo(status: SyncStatus): { label: string; tone: Tone } 
 
 export function SyncChip(props: { status: SyncStatus; onTap: () => void }) {
   const info = syncChipInfo(props.status);
+  // With failed uploads a plain "sync now" would be a no-op — the tap leads to the details.
+  const tapHint = props.status.failed > 0 ? '點一下查看上傳失敗原因' : '點一下立即同步';
   return (
     <button
       type="button"
       className={`sync-chip tone-${info.tone} pressable`}
       onClick={props.onTap}
-      aria-label={`${info.label}，點一下立即同步`}
+      aria-label={`${info.label}，${tapHint}`}
     >
       {info.label}
     </button>

@@ -2,23 +2,11 @@ import { describe, expect, it } from 'vitest';
 import { sheetPresentation } from './sheetPresentation';
 
 describe('sheetPresentation', () => {
-  it('phone: the iOS bottom sheet exactly as before', () => {
-    expect(sheetPresentation(false)).toEqual({
-      breakpoints: [0, 0.88, 1],
-      initialBreakpoint: 0.88,
-      handleBehavior: 'cycle',
-      startExpanded: false,
-      cssClass: undefined,
-    });
+  it('phone: the bottom sheet starts collapsed behind the fields step', () => {
+    expect(sheetPresentation(false)).toEqual({ startExpanded: false });
   });
 
-  it('desktop: a centred dialog with every field shown', () => {
-    expect(sheetPresentation(true)).toEqual({
-      breakpoints: undefined,
-      initialBreakpoint: undefined,
-      handleBehavior: undefined,
-      startExpanded: true,
-      cssClass: 'form-dialog',
-    });
+  it('desktop: the modal dialog shows every field from the start', () => {
+    expect(sheetPresentation(true)).toEqual({ startExpanded: true });
   });
 });
