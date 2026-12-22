@@ -106,6 +106,18 @@ describe('submit', () => {
     expect(result.current.errors.items).toBe('請至少選擇一個項目');
   });
 
+  it('rejects a date that does not exist on the calendar', async () => {
+    const { result } = setup();
+    act(() => result.current.setField('date', '2026-02-30'));
+    let res: Awaited<ReturnType<typeof result.current.submit>> | undefined;
+    await act(async () => {
+      res = await result.current.submit();
+    });
+    expect(res).toEqual({ ok: false, reason: 'invalid' });
+    expect(result.current.errors.date).toBe('請選擇日期');
+    expect(repo.saveRecord).not.toHaveBeenCalled();
+  });
+
   it('saves items with per-item costs and sums them when no total is given', async () => {
     const { result } = setup();
     act(() => result.current.setItemCost('engine_oil', '1,200'));

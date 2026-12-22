@@ -4,7 +4,7 @@ import { lastValue, solvePrice, type FuelInvoiceFill, type PriceInput } from '..
 import { saveRecord, type Draft } from '../../db/repository';
 import { compact, formatInputNumber, isBlank, parseDecimal } from '../../lib/format';
 import {
-  DATE_RE,
+  isValidISODate,
   readNumber,
   trimOrUndefined,
   useFormState,
@@ -180,7 +180,7 @@ export function useFuelForm(o: UseFuelFormOptions) {
 
   const submit = useCallback(async (): Promise<SubmitResult<FuelRecord>> => {
     const errors: Record<string, string> = {};
-    if (!DATE_RE.test(values.date)) errors.date = '請選擇日期';
+    if (!isValidISODate(values.date)) errors.date = '請選擇日期';
     const odometer = readNumber(values.odometer, 'odometer', errors, { required: '請輸入里程' });
     const amount = readNumber(values.amount, 'amount', errors, { required: `請輸入${noun}`, positive: `${noun}需大於 0` });
     const unitPrice = readNumber(values.unitPrice, 'unitPrice', errors);

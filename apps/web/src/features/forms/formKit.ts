@@ -9,6 +9,26 @@ export type SubmitResult<T> =
 
 export const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 
+/**
+ * True when `s` is a YYYY-MM-DD string that exists on the calendar (real month, real day,
+ * leap-year aware). Entry forms use this instead of the bare DATE_RE so a date like
+ * 2026-02-30 can never be saved from the UI. Sync/import schemas stay format-only on
+ * purpose: dates that predate this check (or come from a restored backup) must still
+ * round-trip through push/pull instead of dead-locking a record the user cannot edit.
+ */
+const DAYS_IN_MONTH = [31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
+
+export function isValidISODate(s: string): boolean {
+  if (!DATE_RE.test(s)) return false;
+  const y = Number(s.slice(0, 4));
+  const m = Number(s.slice(5, 7));
+  const d = Number(s.slice(8, 10));
+  if (m < 1 || m > 12 || d < 1) return false;
+  const leap = (y % 4 === 0 && y % 100 !== 0) || y % 400 === 0;
+  const max = m === 2 ? (leap ? 29 : 28) : (DAYS_IN_MONTH[m - 1] ?? 0);
+  return d <= max;
+}
+
 export type Errors<V> = Partial<Record<keyof V | (string & {}), string>>;
 
 /** Shared context every entry form needs. */
