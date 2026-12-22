@@ -69,4 +69,27 @@ describe('TabOutlet', () => {
     expect(screen.queryByText('edit page')).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'records 1' })).toBeVisible();
   });
+
+  it('redirects unknown paths when redirectUnknownTo is set', () => {
+    render(
+      <MemoryRouter initialEntries={['/xyz']}>
+        <TabOutlet tabs={[{ path: '/home', render: () => <p>home tab</p> }]} redirectUnknownTo="/home">
+          <Route exact path="/records/:table/:id" render={() => <p>edit page</p>} />
+        </TabOutlet>
+      </MemoryRouter>,
+    );
+    expect(screen.getByText('home tab')).toBeInTheDocument();
+  });
+
+  it('renders nothing for unknown paths when redirectUnknownTo is not set', () => {
+    const { container } = render(
+      <MemoryRouter initialEntries={['/xyz']}>
+        <TabOutlet tabs={[{ path: '/home', render: () => <p>home tab</p> }]}>
+          <Route exact path="/records/:table/:id" render={() => <p>edit page</p>} />
+        </TabOutlet>
+      </MemoryRouter>,
+    );
+    expect(screen.queryByText('home tab')).not.toBeInTheDocument();
+    expect(container.querySelector('.tab-slot')).toBeNull();
+  });
 });

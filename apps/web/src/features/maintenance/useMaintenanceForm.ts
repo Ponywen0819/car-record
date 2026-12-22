@@ -10,7 +10,7 @@ import { saveRecord, type Draft } from '../../db/repository';
 import { compact, formatInputNumber, isBlank } from '../../lib/format';
 import type { ChipOption } from '@ponywen0819/ui-kit';
 import {
-  DATE_RE,
+  isValidISODate,
   readNumber,
   trimOrUndefined,
   useFormState,
@@ -150,7 +150,7 @@ export function useMaintenanceForm(o: UseMaintenanceFormOptions) {
 
   const submit = useCallback(async (): Promise<SubmitResult<MaintenanceRecord>> => {
     const errors: Record<string, string> = {};
-    if (!DATE_RE.test(values.date)) errors.date = '請選擇日期';
+    if (!isValidISODate(values.date)) errors.date = '請選擇日期';
     const odometer = readNumber(values.odometer, 'odometer', errors, { required: '請輸入里程' });
     if (values.items.length === 0) errors.items = '請至少選擇一個項目';
     const items = values.items.map((itemKey) => {

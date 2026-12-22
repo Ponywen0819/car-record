@@ -33,7 +33,13 @@ export function DesktopNav() {
       onNavigate={navigate}
       onAdd={(kind) => sheet.open({ kind })}
       ev={vehicle.fuelType === 'ev'}
-      footer={<SyncChip status={status} onTap={() => void engine.syncNow()} />}
+      footer={
+        <SyncChip
+          status={status}
+          // failed uploads need the details page — a plain sync would be a no-op
+          onTap={status.failed > 0 ? () => navigate('/settings') : () => void engine.syncNow()}
+        />
+      }
     />
   );
 }

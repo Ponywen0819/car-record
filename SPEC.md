@@ -80,7 +80,7 @@
 
 - 分類：牌照稅、燃料費、保險（強制險／任意險）、停車、過路費、洗車、罰單、貸款、其他
 - 欄位：日期、分類、金額、備註（支援「掃描發票」離線解析電子發票 QR code 自動填入日期、金額與品項備註）
-- 可以設成週期性支出，例如保險每年一次，到期前提醒
+- 可以標記為週期性支出（例如保險每 12 個月），作為紀錄上的週期備註；**不會自動提醒**，需要到期提醒請在提醒頁新增「證件與費用到期」項目
 
 ### 2.5 提醒系統
 
@@ -215,15 +215,13 @@ interface ReminderRule {
 | 手機端儲存 | **Dexie.js**（IndexedDB 封裝） | 存放 server 資料的快取和離線待上傳佇列（outbox）；`liveQuery` 讓畫面自動更新 |
 | 離線與快取 | **vite-plugin-pwa**（Workbox） | 自動產生 Service Worker 和 manifest |
 | 圖表 | **Chart.js**（react-chartjs-2） | 輕量，觸控提示框可用 |
-| 日期處理 | **date-fns** | 可以只引入用到的函式 |
+| 日期處理 | **自建 `domain/dates.ts`** | ISO 日期字串的運算（月份加減、天數比較），不引入外部日期套件 |
 | 條碼辨識 | **zxing-wasm** | 在手機端離線解析台灣電子發票證明聯的左右兩個 QR code（含 Big5 編碼品項），不儲存或上傳照片 |
 | Server | **Node.js + Hono** | 輕量、TypeScript 原生；同一個 server 提供網頁檔案和 API |
 | Server 資料庫 | **PostgreSQL**（`pg` 驅動，純 JS） | 使用自家既有的 Postgres，用 `pg_dump` 備份；啟動時自動建立／升級資料表。所有資料表共用一張通用的 `records` 表（JSONB），由 zod 驗證。測試用 PGlite（編譯成 WASM 的 Postgres） |
 | 共用型別與驗證 | **zod**（放在 `packages/shared`） | 前端和 server 共用同一份資料定義和驗證規則 |
 | 專案結構 | **pnpm workspace（monorepo）** | web、server、shared 放在同一個 repo |
 | 部署 | **Docker**（單一容器） | 純 HTTP，HTTPS 由外部處理，詳見 4.4 |
-
-> **替代方案**：如果覺得 Ionic 太重或樣式不好改，可以改用 **Tailwind CSS + Konsta UI**（iOS 風格元件）+ **Framer Motion**（動畫）+ **@use-gesture/react**（手勢）。彈性較高，但手勢要自己處理。
 
 ### 4.2 架構
 
@@ -350,6 +348,8 @@ GET  /api/sync/pull?since=<cursor> → 取回其他裝置的變更，更新快�
 | 推送順序 | outbox 依建立順序送出；同一批在一個交易內套用 |
 | 失敗重試 | 指數退避（1s → 2s → 4s … 最多 5 分鐘）；4xx 錯誤標記為失敗並顯示，不無限重試 |
 
+**已知限制（本機變更優先）**：某筆記錄在 outbox 有未送出意圖（pending 或 failed）時，pull 會跳過該記錄的遠端變更，且游標會越過它——**被跳過的遠端版本不會自動補抓**。這是客戶端同步策略的限制，而非 LWW 必然結果：server `record_history` 雖保存被覆蓋的舊版本，但不能替代客戶端的復原機制。真正的缺口是最後一筆本機意圖在未成功推送下就被移除時，該遠端變更在此裝置上無法取得（沒有「放棄本機、採用遠端」的路徑）。若未來要補，應實作明確的 per-record 操作（依 record ID 取遠端最新、在同一交易中確認意圖未被替換後清除意圖並更新快取），而非回退全域游標。
+
 **同步時機**（iOS 不支援 Background Sync API，只能在 App 開著時同步）
 
 - App 開啟，或從背景切回前景（`visibilitychange`）
@@ -417,7 +417,6 @@ GET  /api/sync/pull?since=<cursor> → 取回其他裝置的變更，更新快�
 | 首頁車輛卡片 | 左右滑 | 切換車輛（多台車時） |
 | 統計圖表 | 左右滑 | 切換期間（月／年） |
 | 統計圖表 | 點或拖曳 | 顯示該點數值 |
-| 子頁面 | 從左緣右滑 | 返回上一頁（Ionic 內建） |
 
 **原則**：
 - 所有手勢都有對應的按鈕或長按選單作為備援，避免功能藏起來找不到
@@ -490,7 +489,7 @@ App 需要支援的網址路由：`/add/fuel`、`/add/maintenance`、`/add/expen
 | 無背景執行（不支援 Background Sync） | 不能在背景追蹤 GPS；App 關閉時也無法同步 | 里程改用推估；同步只在 App 開著時進行（見 4.5 的同步時機） |
 | 不支援震動 | 沒有觸覺回饋 | 用視覺回饋代替 |
 | 不支援 manifest shortcuts／share target | 不能長按 App 圖示出現選單，也不能從其他 App 分享進來 | 用「捷徑」App 加網址路由代替 |
-| 返回手勢支援不一致 | Standalone 模式下的系統返回手勢不可靠 | 由 Ionic 路由自行處理從左緣滑動返回 |
+| 返回手勢支援不一致 | Standalone 模式下的系統返回手勢不可靠 | 子頁面與表單提供內建返回按鈕，以 react-router history 返回（goBack 或 replace 回上層），不依賴系統手勢 |
 
 > ⚠️ `.ics` 下載在 Standalone 模式下的行為要實際在 iPhone 上測試。如果無法直接加入行事曆，就改用分享面板匯出。
 

@@ -3,7 +3,7 @@ import { DEADLINE_KINDS, type Deadline, type DeadlineKind, type Vehicle } from '
 import { saveRecord, type Draft } from '../../db/repository';
 import type { CarDB } from '../../db/db';
 import { compact, formatInputNumber, isBlank } from '../../lib/format';
-import { DATE_RE, readNumber, trimOrUndefined, useFormState, useSaving, type SubmitResult } from '../forms/formKit';
+import { isValidISODate, readNumber, trimOrUndefined, useFormState, useSaving, type SubmitResult } from '../forms/formKit';
 
 export interface DeadlineFormValues {
   kind: DeadlineKind;
@@ -62,7 +62,7 @@ export function useDeadlineForm(o: UseDeadlineFormOptions) {
   const submit = useCallback(async (): Promise<SubmitResult<Deadline>> => {
     const errors: Record<string, string> = {};
     if (isBlank(values.label)) errors.label = '請輸入名稱';
-    if (!DATE_RE.test(values.dueDate)) errors.dueDate = '請選擇到期日';
+    if (!isValidISODate(values.dueDate)) errors.dueDate = '請選擇到期日';
     const remindDaysBefore = readNumber(values.remindDaysBefore, 'remindDaysBefore', errors, {
       required: '請輸入天數',
       integer: true,

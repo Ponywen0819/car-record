@@ -5,7 +5,7 @@ import { saveRecord, type Draft } from '../../db/repository';
 import type { CarDB } from '../../db/db';
 import { compact, formatInputNumber, isBlank } from '../../lib/format';
 import {
-  DATE_RE,
+  isValidISODate,
   readNumber,
   toDraft,
   trimOrUndefined,
@@ -60,7 +60,7 @@ export function useVehicleForm(o: UseVehicleFormOptions) {
     const year = readNumber(values.year, 'year', errors, { integer: true, min: 1900, max: 2100, invalid: '年份格式不正確' });
     const purchaseOdometer = readNumber(values.purchaseOdometer, 'purchaseOdometer', errors);
     const purchasePrice = readNumber(values.purchasePrice, 'purchasePrice', errors);
-    if (!isBlank(values.purchaseDate) && !DATE_RE.test(values.purchaseDate)) errors.purchaseDate = '日期格式不正確';
+    if (!isBlank(values.purchaseDate) && !isValidISODate(values.purchaseDate)) errors.purchaseDate = '日期格式不正確';
     setErrors(errors);
     if (Object.keys(errors).length > 0) return { ok: false, reason: 'invalid' };
 

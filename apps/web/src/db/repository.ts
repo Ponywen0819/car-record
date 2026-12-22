@@ -1,8 +1,9 @@
 /**
  * Repository contract — the ONLY way the UI writes data.
- * Every write validates the record, updates the cache and appends to the outbox in a
- * single Dexie transaction, then dispatches a 'write' event on `localWrites` so the sync
- * engine can schedule a (debounced) sync.
+ * Every write validates the record, updates the cache and (re)places the outbox entry for that
+ * record in a single Dexie transaction, then dispatches a 'write' event on `localWrites` so the
+ * sync engine can schedule a (debounced) sync. The outbox holds at most one entry per record —
+ * the latest intent — so a retry can never replay a superseded version over the server.
  *
  * Owned by the sync workstream.
  */
@@ -72,6 +73,13 @@ async function writeInTx<T extends TableName>(
   const cached = await t.get(record.id);
   const stored = cacheCopy(record, cached?.rev);
   await t.put(stored);
+  // Latest intent wins (records are whole-row upserts, SPEC §4.5): drop older entries for the
+  // same record — including failed ones — so retrying later can never push a superseded version.
+  await db.outbox
+    .where('recordId')
+    .equals(record.id)
+    .filter((e) => e.table === table)
+    .delete();
   await db.outbox.add(outboxEntry(table, record, now));
   return stored;
 }

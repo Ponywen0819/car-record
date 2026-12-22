@@ -77,13 +77,16 @@ describe('saveRecord', () => {
     expect('rev' in entry!.record).toBe(false);
   });
 
-  it('appends one outbox entry per save, in order, each with a unique mutationId', async () => {
+  it('collapses consecutive saves of the same record into one entry carrying the newest state', async () => {
     const v = await saveRecord(db, 'vehicles', vehicleDraft(), 1_000);
+    const firstMutationId = (await db.outbox.orderBy('seq').last())!.mutationId;
     await saveRecord(db, 'vehicles', { ...v, name: 'B' }, 2_000);
     await saveRecord(db, 'vehicles', { ...v, name: 'C' }, 3_000);
     const outbox = await db.outbox.orderBy('seq').toArray();
-    expect(outbox.map((e) => (e.record as { name: string }).name)).toEqual(['My Car', 'B', 'C']);
-    expect(new Set(outbox.map((e) => e.mutationId)).size).toBe(3);
+    expect(outbox).toHaveLength(1);
+    expect((outbox[0]!.record as { name: string }).name).toBe('C');
+    // A new intent gets a new mutation id (the replaced one is gone, not reused).
+    expect(outbox[0]!.mutationId).not.toBe(firstMutationId);
   });
 
   it('preserves the cached rev, but never sends rev in the outbox', async () => {
@@ -136,18 +139,16 @@ describe('saveRecord', () => {
     expect(saved).not.toHaveProperty('bogus');
   });
 
-  it('is atomic: if the outbox write fails the cache is not written', async () => {
-    // A duplicate mutationId violates the unique index on the outbox → the transaction aborts.
+  it('is atomic: if the outbox write fails, neither the cache write nor the entry replacement survives', async () => {
     const v = await saveRecord(db, 'vehicles', vehicleDraft(), 1_000);
-    const existing = await db.outbox.toArray();
-    const originalAdd = db.outbox.add.bind(db.outbox);
-    const spy = vi.spyOn(db.outbox, 'add').mockImplementation((entry) =>
-      originalAdd({ ...entry, mutationId: existing[0]!.mutationId }),
-    );
+    const spy = vi.spyOn(db.outbox, 'add').mockRejectedValue(new Error('outbox unavailable'));
     await expect(saveRecord(db, 'vehicles', { ...v, name: 'Never' }, 2_000)).rejects.toThrow();
     spy.mockRestore();
+    // Cache rollback AND the superseded entry is still there (delete rolled back too).
     expect((await db.vehicles.get(v.id))?.name).toBe('My Car');
-    expect(await db.outbox.count()).toBe(1);
+    const outbox = await db.outbox.orderBy('seq').toArray();
+    expect(outbox).toHaveLength(1);
+    expect((outbox[0]!.record as { name: string }).name).toBe('My Car');
   });
 
   it("dispatches 'write' on localWrites after a successful save", async () => {
@@ -170,9 +171,10 @@ describe('softDelete / restoreRecord', () => {
     expect(deleted.deletedAt).toBe(5_000);
     expect(deleted.updatedAt).toBe(5_000);
     expect((await db.vehicles.get(v.id))?.deletedAt).toBe(5_000);
-    const last = await db.outbox.orderBy('seq').last();
-    expect(last?.record).toMatchObject({ id: v.id, deletedAt: 5_000 });
-    expect(await db.outbox.count()).toBe(2);
+    const outbox = await db.outbox.orderBy('seq').toArray();
+    // The delete replaces the still-pending create: one entry, latest state.
+    expect(outbox).toHaveLength(1);
+    expect(outbox[0]!.record).toMatchObject({ id: v.id, deletedAt: 5_000 });
   });
 
   it('restoreRecord removes deletedAt and queues the change', async () => {
@@ -182,9 +184,10 @@ describe('softDelete / restoreRecord', () => {
     expect(restored).not.toHaveProperty('deletedAt');
     expect(restored.updatedAt).toBe(6_000);
     expect(await db.vehicles.get(v.id)).not.toHaveProperty('deletedAt');
-    const last = await db.outbox.orderBy('seq').last();
-    expect(last?.record).not.toHaveProperty('deletedAt');
-    expect(await db.outbox.count()).toBe(3);
+    const outbox = await db.outbox.orderBy('seq').toArray();
+    // Create → delete → undo collapse into the single latest intent.
+    expect(outbox).toHaveLength(1);
+    expect(outbox[0]!.record).not.toHaveProperty('deletedAt');
   });
 
   it('preserves rev across delete / restore', async () => {
@@ -294,5 +297,47 @@ describe('importRecords', () => {
   it('returns 0 for an empty import', async () => {
     expect(await importRecords(db, {})).toBe(0);
     expect(await db.outbox.count()).toBe(0);
+  });
+});
+
+describe('outbox replacement edge cases', () => {
+  it('replaces a failed entry when the record is edited again', async () => {
+    const v = await saveRecord(db, 'vehicles', vehicleDraft(), 1_000);
+    const first = (await db.outbox.orderBy('seq').last())!;
+    await db.outbox.update(first.seq!, { status: 'failed', lastError: 'HTTP 400: no' });
+    await saveRecord(db, 'vehicles', { ...v, name: 'Fixed' }, 2_000);
+    const outbox = await db.outbox.orderBy('seq').toArray();
+    expect(outbox).toHaveLength(1);
+    expect((outbox[0]!.record as { name: string }).name).toBe('Fixed');
+    expect(outbox[0]!.status).toBe('pending');
+    expect(outbox[0]!.lastError).toBeUndefined();
+  });
+
+  it('leaves entries of other records and other tables alone', async () => {
+    const a = await saveRecord(db, 'vehicles', vehicleDraft({ name: 'A' }), 1_000);
+    await saveRecord(db, 'vehicles', vehicleDraft({ name: 'B' }), 2_000);
+    await saveRecord(db, 'fuel', fuelDraft(a.id, { note: 'for-a' }), 3_000);
+    await saveRecord(db, 'vehicles', { ...a, name: 'A2' }, 4_000); // replaces only A's entry
+    const outbox = await db.outbox.orderBy('seq').toArray();
+    expect(outbox).toHaveLength(3);
+    expect(outbox.map((e) => e.table)).toEqual(['vehicles', 'fuel', 'vehicles']);
+    expect((outbox[2]!.record as { name: string }).name).toBe('A2');
+  });
+
+  it('import with duplicate ids keeps the last row as a single entry', async () => {
+    await importRecords(
+      db,
+      {
+        vehicles: [
+          { id: 'veh-1', createdAt: 10, updatedAt: 20, name: 'First', fuelType: 'gasoline' },
+          { id: 'veh-1', createdAt: 10, updatedAt: 30, name: 'Last', fuelType: 'gasoline' },
+        ],
+      },
+      5_000,
+    );
+    expect((await db.vehicles.get('veh-1'))?.name).toBe('Last');
+    const outbox = await db.outbox.orderBy('seq').toArray();
+    expect(outbox).toHaveLength(1);
+    expect((outbox[0]!.record as { name: string }).name).toBe('Last');
   });
 });

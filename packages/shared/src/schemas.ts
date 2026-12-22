@@ -4,6 +4,12 @@ import { z } from 'zod';
 // Primitives
 // ---------------------------------------------------------------------------
 
+/**
+ * Format-only on purpose: calendar validity is enforced at the entry-form boundary
+ * (formKit.isValidISODate), not here. Push/pull and backup import must keep accepting
+ * dates written before that check (or by another client) so existing records stay
+ * editable and round-trip instead of dead-locking.
+ */
 export const isoDateSchema = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Expected YYYY-MM-DD');
 const nonNeg = z.number().finite().nonnegative();
 const positive = z.number().finite().positive();

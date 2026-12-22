@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { compact, formatInputNumber, formatKm, formatMoney, formatNumber, isBlank, monthLabel, parseDecimal, parseInteger } from './format';
+import { compact, formatInputNumber, formatKm, formatMoney, formatNumber, isBlank, monthLabel, parseDecimal } from './format';
 
 describe('parseDecimal', () => {
   it('returns undefined for blank input', () => {
@@ -20,14 +20,6 @@ describe('parseDecimal', () => {
     expect(parseDecimal('abc')).toBeNaN();
     expect(parseDecimal('1.2.3')).toBeNaN();
     expect(parseDecimal('-5')).toBeNaN();
-  });
-});
-
-describe('parseInteger', () => {
-  it('parses integers and rejects decimals', () => {
-    expect(parseInteger('12')).toBe(12);
-    expect(parseInteger('')).toBeUndefined();
-    expect(parseInteger('1.5')).toBeNaN();
   });
 });
 

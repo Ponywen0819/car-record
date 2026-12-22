@@ -34,6 +34,19 @@ describe('useVehicleForm', () => {
     expect(result.current.errors).toMatchObject({ name: '請輸入名稱或車牌', year: '年份格式不正確', purchaseOdometer: '格式不正確' });
   });
 
+  it('rejects a purchase date that does not exist on the calendar', async () => {
+    const { result } = renderHook(() => useVehicleForm({ db, now: () => 42 }));
+    act(() => result.current.setField('name', '小白'));
+    act(() => result.current.setField('purchaseDate', '2026-02-30'));
+    let res: Awaited<ReturnType<typeof result.current.submit>> | undefined;
+    await act(async () => {
+      res = await result.current.submit();
+    });
+    expect(res).toEqual({ ok: false, reason: 'invalid' });
+    expect(result.current.errors.purchaseDate).toBe('日期格式不正確');
+    expect(repo.saveRecord).not.toHaveBeenCalled();
+  });
+
   it('creates the vehicle and its default reminder rules', async () => {
     const { result } = renderHook(() => useVehicleForm({ db, now: () => 42 }));
     act(() => result.current.setField('name', ' 小白 '));

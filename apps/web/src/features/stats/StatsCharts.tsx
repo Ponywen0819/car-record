@@ -39,7 +39,7 @@ export default function StatsCharts(props: { stats: StatsResult; fuelType: FuelT
         <div className="card chart-card">
           <h3>油耗趨勢（{unit}）</h3>
           {stats.economy.length > 0 ? (
-            <div className="chart-box">
+            <div className="chart-box" role="img" aria-label="油耗趨勢圖">
               <Line
                 data={{
                   labels: stats.economy.map((p) => p.date.slice(5).replace('-', '/')),
@@ -78,7 +78,7 @@ export default function StatsCharts(props: { stats: StatsResult; fuelType: FuelT
   
         <div className="card chart-card">
           <h3>每月花費</h3>
-          <div className="chart-box">
+          <div className="chart-box" role="img" aria-label="每月花費圖">
             <Bar
               data={{
                 labels: stats.monthLabels,
@@ -101,7 +101,7 @@ export default function StatsCharts(props: { stats: StatsResult; fuelType: FuelT
         <div className="card chart-card">
           <h3>花費分布</h3>
           {stats.categories.length > 0 ? (
-            <div className="chart-box small">
+            <div className="chart-box small" role="img" aria-label="花費分布圖">
               <Doughnut
                 data={{
                   labels: stats.categories.map((c) => c.label),
@@ -137,7 +137,7 @@ export default function StatsCharts(props: { stats: StatsResult; fuelType: FuelT
   
         <div className="card chart-card">
           <h3>每月行駛距離（km）</h3>
-          <div className="chart-box small">
+          <div className="chart-box small" role="img" aria-label="每月行駛距離圖">
             <Bar
               data={{
                 labels: stats.monthLabels,

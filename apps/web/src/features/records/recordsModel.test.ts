@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { ExpenseRecord, FuelRecord, MaintenanceRecord } from '@car-record/shared';
-import { editRequest, groupByMonth, recordCost, tableToFormKind, toRecordRows } from './recordsModel';
+import { editRequest, groupByMonth, recordCost, toRecordRows } from './recordsModel';
 
 const fuel: FuelRecord[] = [
   { id: 'f1', vehicleId: 'v1', date: '2026-11-20', odometer: 52000, amount: 40, unitPrice: 30, isFull: true, station: '中油', createdAt: 5, updatedAt: 5 },
@@ -66,10 +66,6 @@ describe('helpers', () => {
     expect(recordCost('fuel', fuel[0]!)).toBe(1200);
     expect(recordCost('expenses', expenses[0]!)).toBe(200);
   });
-  it('maps tables to form kinds', () => {
-    expect(tableToFormKind('expenses')).toBe('expense');
-    expect(tableToFormKind('fuel')).toBe('fuel');
-  });
 });
 
 describe('editRequest', () => {
@@ -77,7 +73,7 @@ describe('editRequest', () => {
     const rows = toRecordRows({ fuel, maintenance, expenses } as never, 'all', 'gasoline');
     for (const row of rows) {
       const req = editRequest(row);
-      expect(req.kind).toBe(tableToFormKind(row.table));
+      expect(req.kind).toBe(row.table === 'expenses' ? 'expense' : row.table);
       expect(req).toHaveProperty('record', row.record);
     }
     expect(new Set(rows.map((r) => r.table))).toEqual(new Set(['fuel', 'maintenance', 'expenses']));
