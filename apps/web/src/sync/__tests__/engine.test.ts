@@ -5,6 +5,7 @@ import { importRecords, saveRecord, softDelete } from '../../db/repository';
 import { fuelDraft, vehicleDraft } from '../../db/__tests__/fixtures';
 import { backoffDelay, createSyncEngine } from '../engine';
 import { makeHarness, recorder, type Harness } from './helpers';
+import { createFakeServer } from './fakeServer';
 
 const harnesses: Harness[] = [];
 function setup(...args: Parameters<typeof makeHarness>): Harness {
@@ -251,6 +252,29 @@ describe('push results', () => {
     server.serverError = null;
     expect((await engine.syncNow()).state).toBe('idle');
     expect(await db.outbox.count()).toBe(0);
+  });
+
+  it.each([408, 429])('HTTP %i keeps outbox entries pending (transient retry) instead of marking them failed', async (code) => {
+    const { db, server } = setup();
+    await saveRecord(db, 'vehicles', vehicleDraft(), 1);
+    const engine = createSyncEngine({
+      db,
+      online: () => true,
+      fetch: (async () => new Response('try again later', { status: code })) as typeof fetch,
+    });
+    const status = await engine.syncNow();
+    expect(status.state).toBe('error');
+    expect(status.pending).toBe(1);
+    expect(status.failed).toBe(0);
+    expect((await db.outbox.toArray())[0]).toMatchObject({ status: 'pending', attempts: 1 });
+    void server;
+  });
+
+  it('falls back to cursor 0 if persisted cursor is not a safe integer', async () => {
+    const { db, server, engine } = setup();
+    await db.meta.put({ key: META_CURSOR, value: Number.POSITIVE_INFINITY });
+    await engine.syncNow();
+    expect(server.requestsTo('/api/sync/pull')[0]!.query['since']).toBe('0');
   });
 
   it("network error → state 'offline', entry stays pending, attempts++", async () => {
@@ -554,5 +578,26 @@ describe('backoffDelay', () => {
     expect(backoffDelay(10)).toBe(300_000);
     expect(backoffDelay(100)).toBe(300_000);
     expect(backoffDelay(0)).toBe(0);
+  });
+});
+
+describe('unreachable behind an auth proxy', () => {
+  it('a redirect (expired Cloudflare Access session) → login-required, not offline', async () => {
+    const redirected = { type: 'opaqueredirect', status: 0, ok: false } as Response;
+    let init: RequestInit | undefined;
+    const h = makeHarness({ fetch: async (_url, i) => ((init = i), redirected) });
+    await saveRecord(h.db, 'vehicles', vehicleDraft(), 1);
+    expect(await h.engine.syncNow()).toMatchObject({ state: 'error', lastError: 'login-required', pending: 1 });
+    expect(init?.redirect).toBe('manual');
+    await h.dispose();
+  });
+
+  it('every request has a timeout, so a hung connection cannot block sync forever', async () => {
+    const signals: unknown[] = [];
+    const server = createFakeServer();
+    const h = makeHarness({ server, fetch: (url, i) => (signals.push(i?.signal), server.fetch(url, i)) });
+    await h.engine.syncNow();
+    expect(signals.every((s) => s instanceof AbortSignal)).toBe(true);
+    await h.dispose();
   });
 });

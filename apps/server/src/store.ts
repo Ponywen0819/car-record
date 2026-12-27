@@ -1,4 +1,4 @@
-import type { Change, Mutation, TableName } from '@car-record/shared';
+import type { Change, Mutation, PullResponse, TableName } from '@car-record/shared';
 import type { Database, Queryable } from './database';
 
 /**
@@ -55,6 +55,7 @@ export const MIGRATIONS: readonly (readonly string[])[] = [
      )`,
   ],
   ['DROP TABLE IF EXISTS photos'],
+  ['CREATE UNIQUE INDEX applied_mutations_rev ON applied_mutations (rev)'],
 ];
 
 export type ApplyResult = { status: 'applied' | 'duplicate'; rev: number };
@@ -63,12 +64,6 @@ export interface HistoryEntry {
   rev: number;
   data: Record<string, unknown>;
   replacedAt: number;
-}
-
-export interface PullPage {
-  changes: Change[];
-  cursor: number;
-  hasMore: boolean;
 }
 
 /**
@@ -154,7 +149,23 @@ export class Store {
     });
   }
 
-  async pull(since: number, limit: number): Promise<PullPage> {
+  /** The mutation that produced `rev`; every rev ever handed out has exactly one. */
+  private async mutationAt(rev: number): Promise<string | undefined> {
+    const { rows } = await this.db.query<{ mutation_id: string }>(
+      'SELECT mutation_id FROM applied_mutations WHERE rev = $1',
+      [rev],
+    );
+    return rows[0]?.mutation_id;
+  }
+
+  async pull(since: number, limit: number, at?: string): Promise<PullResponse> {
+    if (since > 0) {
+      // Missing = the client is ahead of us; different = revs were re-issued after a restore.
+      const known = await this.mutationAt(since);
+      if (known === undefined || (at !== undefined && at !== known)) {
+        return { changes: [], cursor: 0, hasMore: false, reset: true };
+      }
+    }
     const { rows } = await this.db.query<{ table_name: TableName; data: Change['record']; rev: number }>(
       'SELECT table_name, data, rev FROM records WHERE rev > $1 ORDER BY rev ASC LIMIT $2',
       [since, limit + 1],
@@ -163,7 +174,7 @@ export class Store {
     const page = hasMore ? rows.slice(0, limit) : rows;
     const changes = page.map((r) => ({ table: r.table_name, record: r.data }) as Change);
     const cursor = page.length ? page[page.length - 1]!.rev : since;
-    return { changes, cursor, hasMore };
+    return { changes, cursor, hasMore, cursorId: await this.mutationAt(cursor) };
   }
 
   /** Previous versions of a record (oldest first) — the LWW audit trail. */

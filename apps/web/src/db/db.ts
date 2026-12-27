@@ -72,6 +72,7 @@ export class CarDB extends Dexie {
 
 /** Meta keys used by the sync engine. */
 export const META_CURSOR = 'cursor';
+export const META_CURSOR_ID = 'cursorId';
 export const META_LAST_SYNC_AT = 'lastSyncAt';
 
 export function createDb(name?: string): CarDB {

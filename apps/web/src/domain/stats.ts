@@ -1,5 +1,5 @@
 import type { ExpenseRecord, FuelRecord, MaintenanceRecord } from '@car-record/shared';
-import { compareISO, daysBetween, monthOf, startOfNextMonth } from './dates';
+import { compareISO, daysBetween, monthOf, normalizeISODate, startOfNextMonth } from './dates';
 import { fuelCost } from './fuel';
 import { compareReadings, type OdometerReading } from './odometer';
 import { alive } from './util';
@@ -106,7 +106,9 @@ export function monthlyDistance(readings: OdometerReading[], months: string[]): 
     const cur = totals.get(month);
     if (cur !== undefined) totals.set(month, cur + km);
   };
-  const sorted = [...readings].sort(compareReadings);
+  const sorted = readings
+    .map((r) => ({ ...r, date: normalizeISODate(r.date) }))
+    .sort(compareReadings);
   for (let i = 1; i < sorted.length; i++) {
     const a = sorted[i - 1]!;
     const b = sorted[i]!;

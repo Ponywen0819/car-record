@@ -70,7 +70,7 @@ export function readNumber(
     return undefined;
   }
   const n = parseDecimal(raw);
-  if (n === undefined || Number.isNaN(n)) {
+  if (n === undefined || !Number.isFinite(n)) {
     errors[key] = invalid;
     return undefined;
   }

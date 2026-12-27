@@ -92,4 +92,46 @@ describe('TabOutlet', () => {
     expect(screen.queryByText('home tab')).not.toBeInTheDocument();
     expect(container.querySelector('.tab-slot')).toBeNull();
   });
+
+  it('matches tab routes even with a trailing slash', () => {
+    render(
+      <MemoryRouter initialEntries={['/records/']}>
+        <TabOutlet
+          tabs={[
+            { path: '/home', render: () => <p>home tab</p> },
+            { path: '/records', render: () => <p>records tab</p> },
+          ]}
+          redirectUnknownTo="/home"
+        />
+      </MemoryRouter>,
+    );
+    expect(screen.getByText('records tab')).toBeVisible();
+  });
+
+  it('preserves .ui-app-content scrollTop when switching tabs and returning', () => {
+    const { container } = render(
+      <MemoryRouter initialEntries={['/home']}>
+        <nav>
+          <Link to="/home">go home</Link>
+          <Link to="/records">go records</Link>
+        </nav>
+        <TabOutlet
+          tabs={[
+            { path: '/home', render: () => <div className="ui-app-content">home content</div> },
+            { path: '/records', render: () => <div className="ui-app-content">records content</div> },
+          ]}
+        />
+      </MemoryRouter>,
+    );
+    const homeScroll = container.querySelector('.ui-app-content') as HTMLElement;
+    homeScroll.scrollTop = 240;
+    fireEvent.scroll(homeScroll);
+
+    fireEvent.click(screen.getByRole('link', { name: 'go records' }));
+    // Simulate Safari/Chromium resetting scrollTop when display:none hides the slot
+    homeScroll.scrollTop = 0;
+
+    fireEvent.click(screen.getByRole('link', { name: 'go home' }));
+    expect(homeScroll.scrollTop).toBe(240);
+  });
 });

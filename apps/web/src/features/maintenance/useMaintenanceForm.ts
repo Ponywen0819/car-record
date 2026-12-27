@@ -7,7 +7,7 @@ import {
 } from '@car-record/shared';
 import { dueItemKeys, lastValue, type ReceiptInvoiceFill, type ReminderStatus } from '../../domain';
 import { saveRecord, type Draft } from '../../db/repository';
-import { compact, formatInputNumber, isBlank } from '../../lib/format';
+import { compact, formatInputNumber, isBlank, parseDecimal } from '../../lib/format';
 import type { ChipOption } from '@ponywen0819/ui-kit';
 import {
   isValidISODate,
@@ -113,8 +113,17 @@ export function useMaintenanceForm(o: UseMaintenanceFormOptions) {
   );
 
   const setItemCost = useCallback(
-    (key: string, raw: string) => setValues((prev) => ({ ...prev, itemCosts: { ...prev.itemCosts, [key]: raw } })),
-    [setValues],
+    (key: string, raw: string) => {
+      setValues((prev) => ({ ...prev, itemCosts: { ...prev.itemCosts, [key]: raw } }));
+      const errKey = `itemCost.${key}`;
+      setErrors((prev) => {
+        if (!(errKey in prev)) return prev;
+        const next = { ...prev };
+        delete next[errKey];
+        return next;
+      });
+    },
+    [setValues, setErrors],
   );
 
   const applyInvoice = useCallback(
@@ -189,8 +198,8 @@ export function useMaintenanceForm(o: UseMaintenanceFormOptions) {
     for (const k of values.items) {
       const raw = values.itemCosts[k];
       if (!raw) continue;
-      const n = Number(raw.replace(/,/g, ''));
-      if (Number.isFinite(n)) {
+      const n = parseDecimal(raw);
+      if (n !== undefined && Number.isFinite(n)) {
         sum += n;
         any = true;
       }

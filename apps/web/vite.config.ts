@@ -2,7 +2,7 @@ import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 import { themeInit } from '@ponywen0819/ui-kit/vite';
 import { VitePWA } from 'vite-plugin-pwa';
-import { manifest } from './src/pwaManifest';
+import { manifest } from './src/pwaManifest.ts';
 
 export default defineConfig({
   plugins: [

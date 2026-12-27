@@ -22,6 +22,9 @@ describe('syncChipInfo', () => {
     expect(syncChipInfo(s({ state: 'error', lastError: 'unauthorized' })).label).toBe('同步錯誤：未授權');
     expect(syncChipInfo(s({ failed: 1 })).label).toBe('⚠ 1 筆上傳失敗');
   });
+  it('keeps the expired-login label short enough for the phone header', () => {
+    expect(syncChipInfo(s({ state: 'error', lastError: 'login-required' })).label).toBe('請重新登入');
+  });
   it('shows syncing', () => {
     expect(syncChipInfo(s({ state: 'syncing' })).label).toBe('同步中…');
   });
@@ -45,5 +48,16 @@ describe('<SyncChip>', () => {
   it('non-failed states keep the sync-now aria-label', () => {
     render(<SyncChip status={s({ pending: 1 })} onTap={vi.fn()} />);
     expect(screen.getByRole('button').getAttribute('aria-label')).toContain('立即同步');
+  });
+});
+
+describe('expired login', () => {
+  it('says so, and tapping reloads so the auth proxy can show its login page', async () => {
+    const reload = vi.fn();
+    const onTap = vi.fn();
+    render(<SyncChip status={s({ state: 'error', lastError: 'login-required' })} onTap={onTap} reload={reload} />);
+    await userEvent.click(screen.getByRole('button', { name: /重新登入/ }));
+    expect(reload).toHaveBeenCalledOnce();
+    expect(onTap).not.toHaveBeenCalled();
   });
 });

@@ -25,6 +25,16 @@ body {
   -webkit-tap-highlight-color: transparent;
 }
 
+/* Allow dragging the bottom-sheet header without browser vertical pan cancelling the pointer. */
+.ui-sheet [data-sheet-drag] {
+  touch-action: none;
+}
+
+/* FormLayout's .save-bar owns bottom safe-area padding inside sheets so it isn't doubled. */
+.ui-sheet .ui-sheet-body {
+  padding-bottom: 0;
+}
+
 /* iOS zooms the page when focusing inputs smaller than 16px. */
 input,
 textarea,
@@ -49,6 +59,52 @@ select {
 }
 
 /* ---------- layout ---------- */
+
+.app-layout {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  height: 100dvh;
+}
+
+.app-viewport > :is(.ui-frame, .page-onboarding, .splash) {
+  height: 100%;
+}
+
+.sw-update-banner {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding-block: 0;
+  text-align: start;
+}
+
+/* ui-kit's info banner is light-only; follow the theme instead. */
+.ui-banner.sw-update-banner {
+  background: var(--primary-soft);
+  color: var(--primary);
+}
+
+.sw-update-banner-active {
+  padding-block: var(--safe-top) 0;
+}
+
+.sw-update-banner-active + .app-viewport {
+  /* The banner already clears the top safe area for the app below it. */
+  --safe-top: 0px;
+}
+
+.sw-update-banner button {
+  flex-shrink: 0;
+  min-height: 44px;
+  margin: 0;
+  padding-inline: 8px;
+}
+
+.sw-update-banner button:disabled {
+  cursor: default;
+  text-decoration: none;
+}
 
 .tab-slot {
   height: 100%;
@@ -335,7 +391,8 @@ select {
   padding: 8px 16px calc(8px + var(--safe-bottom));
   transition: transform 120ms ease-out;
 }
-.save-bar.keyboard-open {
+.save-bar.keyboard-open,
+.ui-frame-tabs .save-bar {
   padding-bottom: 8px;
 }
 .form-warning {
@@ -434,6 +491,7 @@ select {
 
 .splash {
   display: flex;
+  flex-direction: column;
   align-items: center;
   justify-content: center;
   height: 100dvh;

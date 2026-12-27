@@ -8,9 +8,9 @@ const FOCUSABLE =
  * field; otherwise ("done") save.
  */
 export function handleEnterKey(e: React.KeyboardEvent<HTMLElement>, onSave: () => void) {
-  if (e.key !== 'Enter' || e.nativeEvent.isComposing) return;
+  if (e.defaultPrevented || e.key !== 'Enter' || e.nativeEvent.isComposing) return;
   const target = e.target as HTMLElement;
-  if (!(target instanceof HTMLInputElement)) return;
+  if (!(target instanceof HTMLInputElement) || !target.matches(FOCUSABLE)) return;
   e.preventDefault();
   if (target.getAttribute('enterkeyhint') === 'next') {
     const fields = Array.from(e.currentTarget.querySelectorAll<HTMLElement>(FOCUSABLE));

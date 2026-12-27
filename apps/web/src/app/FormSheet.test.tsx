@@ -98,4 +98,36 @@ describe('FormSheetProvider', () => {
     await userEvent.click(screen.getByRole('button', { name: '儲存' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
   });
+
+  it('opening a new form while a dirty form is already open asks before discarding', async () => {
+    function MultiOpener() {
+      const sheet = useFormSheet();
+      return (
+        <>
+          <button type="button" onClick={() => sheet.open({ kind: 'fuel' })}>
+            open fuel
+          </button>
+          <button type="button" onClick={() => sheet.open({ kind: 'expense' })}>
+            open expense
+          </button>
+        </>
+      );
+    }
+    render(
+      <OverlayProvider>
+        <FormSheetProvider>
+          <MultiOpener />
+        </FormSheetProvider>
+      </OverlayProvider>,
+    );
+    await userEvent.click(screen.getByRole('button', { name: 'open fuel' }));
+    await userEvent.click(screen.getByRole('button', { name: 'edit a field' }));
+    // Trigger opening another form programmatically (like a deep link) while dirty
+    await userEvent.click(screen.getByRole('button', { name: 'open expense', hidden: true }));
+    expect(await screen.findByRole('button', { name: '捨棄' })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: '繼續編輯' }));
+    // Still dirty: pressing 取消 must still ask
+    await userEvent.click(screen.getByRole('button', { name: '取消' }));
+    expect(await screen.findByRole('button', { name: '捨棄' })).toBeInTheDocument();
+  });
 });

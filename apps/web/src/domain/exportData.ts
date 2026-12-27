@@ -15,10 +15,10 @@ function csvCell(value: unknown): string {
   else if (typeof value === 'number' || typeof value === 'boolean' || typeof value === 'bigint') s = String(value);
   else if (value instanceof Date) s = value.toISOString();
   else s = JSON.stringify(value);
-  // CSV formula injection: a text cell starting with =, +, - or @ is parsed as a
-  // formula by Excel/Sheets. Prefix a single quote so it is treated as text.
-  // Only text values — numbers/booleans/dates are inert.
-  if (typeof value === 'string' && /^[=+\-@]/.test(s)) s = `'${s}`;
+  // CSV formula injection: a text cell starting with =, +, -, @, tab, CR, or leading
+  // whitespace before a formula trigger can be parsed as a formula by Excel/Sheets.
+  // Prefix a single quote so it is treated as text. Numbers/booleans/dates are inert.
+  if (typeof value === 'string' && /^[\t\r]|^\s*[=+\-@]/.test(s)) s = `'${s}`;
   return /[",\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
 }
 

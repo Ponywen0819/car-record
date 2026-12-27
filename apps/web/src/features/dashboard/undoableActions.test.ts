@@ -31,6 +31,8 @@ describe('snoozeAmount', () => {
     expect(snoozeAmount(rule)).toEqual({ km: 500, days: 7 });
     expect(snoozeAmount({ ...rule, everyMonths: undefined })).toEqual({ km: 500 });
     expect(snoozeAmount({ ...rule, everyKm: undefined })).toEqual({ days: 7 });
+    // When odometer is unknown, a km-only rule falls back to +7 days instead of a no-op.
+    expect(snoozeAmount({ ...rule, everyMonths: undefined }, null)).toEqual({ days: 7 });
   });
 });
 

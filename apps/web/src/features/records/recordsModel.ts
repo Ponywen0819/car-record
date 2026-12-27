@@ -7,6 +7,7 @@ import {
   type FuelType,
   type MaintenanceRecord,
 } from '@car-record/shared';
+import { maintenanceCost } from '../../domain';
 import { formatKm, formatNumber, monthLabel } from '../../lib/format';
 import type { FormRequest } from '../../app/formRequest';
 
@@ -51,6 +52,9 @@ export function recordCost(table: RecordTable, record: FuelRecord | MaintenanceR
     const f = record as FuelRecord;
     if (f.unitPrice !== undefined) return Math.round(f.amount * f.unitPrice);
   }
+  if (table === 'maintenance') {
+    return maintenanceCost(record as MaintenanceRecord);
+  }
   return undefined;
 }
 
@@ -80,7 +84,7 @@ function maintenanceRow(r: MaintenanceRecord): RecordRow {
     createdAt: r.createdAt,
     title: r.items.map((i) => maintenanceItemLabel(i.itemKey)).join('、'),
     detail: [MAINTENANCE_KIND_LABELS[r.kind], r.shop, formatKm(r.odometer)].filter(Boolean).join(' · '),
-    cost: r.cost,
+    cost: recordCost('maintenance', r),
   };
 }
 

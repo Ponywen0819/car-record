@@ -93,4 +93,15 @@ describe('createShortcutHandler', () => {
     expect(s.onAdd).not.toHaveBeenCalled();
     expect(s.onNavigate).not.toHaveBeenCalled();
   });
+
+  it('ignores bare Shift/CapsLock between G and the target key, and ignores repeated keys', () => {
+    const s = setup();
+    expect(s.handle(key('g'))).toBe(true);
+    expect(s.handle(key('Shift'))).toBe(false);
+    expect(s.handle(key('R'))).toBe(true);
+    expect(s.onNavigate).toHaveBeenCalledWith('/records');
+
+    expect(s.handle(key('n', { repeat: true }))).toBe(false);
+    expect(s.onAdd).not.toHaveBeenCalled();
+  });
 });

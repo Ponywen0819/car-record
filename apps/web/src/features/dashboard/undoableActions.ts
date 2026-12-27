@@ -13,11 +13,11 @@ export interface Undoable {
   undo: () => Promise<void>;
 }
 
-/** +500 km for km-based rules, +7 days for time-based rules. */
-export function snoozeAmount(rule: ReminderRule): { km?: number; days?: number } {
+/** +500 km for km-based rules (when odometer is known), +7 days for time-based rules or fallback. */
+export function snoozeAmount(rule: ReminderRule, currentOdometer?: number | null): { km?: number; days?: number } {
   const by: { km?: number; days?: number } = {};
-  if (rule.everyKm !== undefined) by.km = 500;
-  if (rule.everyMonths !== undefined || rule.everyKm === undefined) by.days = 7;
+  if (rule.everyKm !== undefined && currentOdometer !== null) by.km = 500;
+  if (rule.everyMonths !== undefined || by.km === undefined) by.days = 7;
   return by;
 }
 
@@ -32,7 +32,7 @@ export async function snoozeWithUndo(
   rule: ReminderRule,
   ctx: { currentOdometer: number | null; today: string },
 ): Promise<Undoable> {
-  const updated = snoozeReminder(rule, snoozeAmount(rule), ctx);
+  const updated = snoozeReminder(rule, snoozeAmount(rule, ctx.currentOdometer), ctx);
   await saveRecord(db, 'reminderRules', ruleDraft(updated));
   return {
     message: `已延後「${rule.label}」提醒`,

@@ -212,5 +212,12 @@ export const pullResponseSchema = z.object({
   /** Highest rev included in `changes` (or the request's `since` if empty). Pass back as `since`. */
   cursor: z.number().int().nonnegative(),
   hasMore: z.boolean(),
+  /**
+   * Identifies the history behind `cursor` (the mutation that produced that rev). Pass back as
+   * `at`; if the database was restored from a backup it no longer matches.
+   */
+  cursorId: z.string().optional(),
+  /** `since` / `at` don't belong to this database: the client must reconcile from 0. */
+  reset: z.boolean().optional(),
 });
-export type PullResponse = { changes: Change[]; cursor: number; hasMore: boolean };
+export type PullResponse = z.infer<typeof pullResponseSchema> & { changes: Change[] };

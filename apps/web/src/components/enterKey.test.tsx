@@ -29,4 +29,24 @@ describe('handleEnterKey', () => {
     fireEvent.keyDown(screen.getByLabelText('b'), { key: 'Enter' });
     expect(onSave).toHaveBeenCalledTimes(1);
   });
+
+  it('does not save when Enter is pressed on date or checkbox inputs or already handled events', () => {
+    const onSave = vi.fn();
+    render(
+      <form onKeyDown={(e) => handleEnterKey(e, onSave)}>
+        <input aria-label="dt" type="date" />
+        <input aria-label="cb" type="checkbox" />
+        <input
+          aria-label="handled"
+          onKeyDown={(e) => {
+            if (e.key === 'Enter') e.preventDefault();
+          }}
+        />
+      </form>,
+    );
+    fireEvent.keyDown(screen.getByLabelText('dt'), { key: 'Enter' });
+    fireEvent.keyDown(screen.getByLabelText('cb'), { key: 'Enter' });
+    fireEvent.keyDown(screen.getByLabelText('handled'), { key: 'Enter' });
+    expect(onSave).not.toHaveBeenCalled();
+  });
 });

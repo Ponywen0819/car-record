@@ -9,10 +9,12 @@
  *      - network error / 5xx → keep pending, attempts++, exponential backoff
  *        (1s, 2s, 4s … capped at 5 min) before the next automatic attempt.
  *      - 401 → state 'error', lastError 'unauthorized'.
+ *      - redirect (auth proxy session expired) → state 'error', lastError 'login-required'.
  *   2. Pull: GET {baseUrl}/api/sync/pull?since=<cursor>&limit=… until hasMore is false.
  *      Put each changed record into the cache EXCEPT records that still have a pending or
  *      failed outbox entry (unsynced local intent wins until it is resolved).
- *      Save the cursor in meta.
+ *      Save the cursor (and its cursorId, sent back as `at`) in meta. A `reset` response
+ *      (database restored from a backup) reconciles from 0 and re-uploads what it lacks.
  *   Concurrent calls share the in-flight run. Never throws: errors go into the status.
  *
  * start(): sync on start, on window 'online', on document 'visibilitychange' → visible,
@@ -43,8 +45,8 @@ import {
   type PushResult,
   type TableName,
 } from '@car-record/shared';
-import { META_CURSOR, META_LAST_SYNC_AT, type CarDB, type OutboxEntry } from '../db/db';
-import { localWrites } from '../db/repository';
+import { META_CURSOR, META_CURSOR_ID, META_LAST_SYNC_AT, type CarDB, type OutboxEntry } from '../db/db';
+import { localWrites, outboxEntry } from '../db/repository';
 
 export type SyncState = 'idle' | 'syncing' | 'offline' | 'error';
 
@@ -87,6 +89,7 @@ export const DEFAULT_SYNC_INTERVAL_MS = 5 * 60_000;
 export const DEFAULT_SYNC_DEBOUNCE_MS = 2_000;
 export const BACKOFF_BASE_MS = 1_000;
 export const BACKOFF_MAX_MS = 5 * 60_000;
+const REQUEST_TIMEOUT_MS = 60_000;
 
 /** Delay before the n-th automatic retry after n consecutive failures: 1s, 2s, 4s … ≤ 5 min. */
 export function backoffDelay(failures: number): number {
@@ -204,12 +207,22 @@ export function createSyncEngine(options: SyncEngineOptions): SyncEngine {
     if (token) headers.set('Authorization', `Bearer ${token}`);
     let res: Response;
     try {
-      res = await doFetch(`${baseUrl}${path}`, { ...init, headers });
+      res = await doFetch(`${baseUrl}${path}`, {
+        ...init,
+        headers,
+        // The server never redirects /api: a redirect is the auth proxy asking for a new login.
+        // Following it would fail CORS and look like being offline.
+        redirect: 'manual',
+        signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+      });
     } catch (err) {
       throw new SyncFailure('network', err instanceof Error ? err.message : 'network error');
     }
+    if (res.type === 'opaqueredirect') throw new SyncFailure('unauthorized', 'login-required');
     if (res.status === 401) throw new SyncFailure('unauthorized', 'unauthorized');
-    if (res.status >= 500) throw new SyncFailure('server', `server error ${res.status}`);
+    if (res.status === 408 || res.status === 429 || res.status >= 500) {
+      throw new SyncFailure('server', `server error ${res.status}`);
+    }
     return res;
   }
 
@@ -324,57 +337,118 @@ export function createSyncEngine(options: SyncEngineOptions): SyncEngine {
 
   // ---- pull --------------------------------------------------------------------------
 
+  interface Page {
+    changes: { table: TableName; record: AnyRecord }[];
+    cursor: number;
+    cursorId: string | undefined;
+    hasMore: boolean;
+    reset: boolean;
+  }
+
+  async function fetchPage(since: number, at: string | undefined): Promise<Page> {
+    const query = at === undefined ? '' : `&at=${encodeURIComponent(at)}`;
+    const res = await request(`/api/sync/pull?since=${since}&limit=${pullLimit}${query}`);
+    if (!res.ok) throw new SyncFailure('invalid', `pull failed: HTTP ${res.status}`);
+    const body = (await readJson(res, 'pull')) as Record<string, unknown> | null;
+    if (
+      !body ||
+      !Array.isArray(body.changes) ||
+      typeof body.cursor !== 'number' ||
+      !Number.isInteger(body.cursor) ||
+      typeof body.hasMore !== 'boolean'
+    ) {
+      throw new SyncFailure('invalid', 'invalid pull response');
+    }
+    if (body.hasMore && body.cursor <= since) throw new SyncFailure('invalid', 'pull cursor did not advance');
+    const changes = (body.changes as { table?: unknown; record?: { id?: unknown } }[]).filter(
+      (c) => typeof c?.table === 'string' && KNOWN_TABLES.has(c.table) && typeof c.record?.id === 'string',
+    ) as Page['changes'];
+    return {
+      changes,
+      cursor: body.cursor,
+      cursorId: typeof body.cursorId === 'string' ? body.cursorId : undefined,
+      hasMore: body.hasMore,
+      reset: body.reset === true,
+    };
+  }
+
+  async function hasLocalIntent(table: TableName, recordId: string): Promise<boolean> {
+    const count = await db.outbox
+      .where('recordId')
+      .equals(recordId)
+      .filter((e) => e.table === table)
+      .count();
+    return count > 0;
+  }
+
+  async function saveCursor(page: Page): Promise<void> {
+    await db.meta.put({ key: META_CURSOR, value: page.cursor });
+    await db.meta.put({ key: META_CURSOR_ID, value: page.cursorId });
+  }
+
   async function pull(): Promise<void> {
     const stored = (await db.meta.get(META_CURSOR))?.value;
-    let cursor = typeof stored === 'number' && stored >= 0 ? stored : 0;
+    let cursor = typeof stored === 'number' && Number.isSafeInteger(stored) && stored >= 0 ? stored : 0;
+    const storedId = (await db.meta.get(META_CURSOR_ID))?.value;
+    let cursorId = typeof storedId === 'string' ? storedId : undefined;
     for (;;) {
-      const res = await request(`/api/sync/pull?since=${cursor}&limit=${pullLimit}`);
-      if (!res.ok) throw new SyncFailure('invalid', `pull failed: HTTP ${res.status}`);
-      const body = (await readJson(res, 'pull')) as {
-        changes?: unknown;
-        cursor?: unknown;
-        hasMore?: unknown;
-      } | null;
-      if (
-        !body ||
-        !Array.isArray(body.changes) ||
-        typeof body.cursor !== 'number' ||
-        !Number.isInteger(body.cursor) ||
-        typeof body.hasMore !== 'boolean'
-      ) {
-        throw new SyncFailure('invalid', 'invalid pull response');
-      }
-      const nextCursor = body.cursor;
-      const changes = body.changes as { table?: unknown; record?: { id?: unknown; rev?: unknown } }[];
+      const page = await fetchPage(cursor, cursorId);
+      if (page.reset) return reconcile();
 
       await db.transaction('rw', [db.outbox, db.meta, ...recordTables], async () => {
-        for (const change of changes) {
-          if (typeof change?.table !== 'string' || !KNOWN_TABLES.has(change.table)) continue;
-          const record = change.record as AnyRecord | undefined;
-          if (!record || typeof record.id !== 'string') continue;
-          const tableName = change.table as TableName;
-          const hasLocalIntent = await db.outbox
-            .where('recordId')
-            .equals(record.id)
-            .filter((e) => (e.status === 'pending' || e.status === 'failed') && e.table === tableName)
-            .count();
+        for (const { table: tableName, record } of page.changes) {
           // Local-first: any unsynced intent (pending OR failed) for this record wins, so
           // the remote edit is skipped — and the cursor below still advances past it, so a
           // skipped remote version is never re-fetched. Accepted client-side limitation;
           // see SPEC §4.5「本機變更優先」.
-          if (hasLocalIntent > 0) continue;
+          if (await hasLocalIntent(tableName, record.id)) continue;
           const table = db.tableFor(tableName);
           const cached = await table.get(record.id);
           if (cached?.rev !== undefined && typeof record.rev === 'number' && cached.rev > record.rev) continue;
           await table.put(record as never);
         }
-        await db.meta.put({ key: META_CURSOR, value: nextCursor });
+        await saveCursor(page);
       });
 
-      if (!body.hasMore) return;
-      if (nextCursor <= cursor) throw new SyncFailure('invalid', 'pull cursor did not advance');
-      cursor = nextCursor;
+      if (!page.hasMore) return;
+      cursor = page.cursor;
+      cursorId = page.cursorId;
     }
+  }
+
+  /**
+   * The server database was restored from a backup (or emptied), so cached revs and the cursor
+   * mean nothing. Read it all again; whatever it lacks, or holds an older version of, is queued
+   * for upload, and everything else takes the server's copy. Nothing changes until every page
+   * has arrived, so an interrupted run simply starts over.
+   */
+  async function reconcile(): Promise<void> {
+    const remote = new Map<string, Page['changes'][number]>();
+    let page = await fetchPage(0, undefined);
+    for (;;) {
+      if (page.reset) throw new SyncFailure('invalid', 'server changed during reset');
+      for (const change of page.changes) remote.set(`${change.table}:${change.record.id}`, change);
+      if (!page.hasMore) break;
+      page = await fetchPage(page.cursor, page.cursorId);
+    }
+
+    await db.transaction('rw', [db.outbox, db.meta, ...recordTables], async () => {
+      for (const tableName of TABLES) {
+        for (const cached of await db.tableFor(tableName).toArray()) {
+          const server = remote.get(`${tableName}:${cached.id}`)?.record;
+          if (server && server.updatedAt >= cached.updatedAt) continue;
+          if (await hasLocalIntent(tableName, cached.id)) continue;
+          const { rev: _stale, ...record } = cached;
+          await db.tableFor(tableName).put(record as never);
+          await db.outbox.add(outboxEntry(tableName, record as AnyRecord, now()));
+        }
+      }
+      for (const { table, record } of remote.values()) {
+        if (!(await hasLocalIntent(table, record.id))) await db.tableFor(table).put(record as never);
+      }
+      await saveCursor(page);
+    });
+    await push();
   }
 
   // ---- run ---------------------------------------------------------------------------
@@ -456,6 +530,7 @@ export function createSyncEngine(options: SyncEngineOptions): SyncEngine {
   }
 
   const onOnline = (): void => {
+    failures = 0;
     clearRetry();
     autoSync();
   };

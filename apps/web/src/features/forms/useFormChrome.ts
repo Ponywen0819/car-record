@@ -19,18 +19,19 @@ export function useFormChrome<T>(
     onDirtyChange(form.dirty);
   }, [form.dirty, onDirtyChange]);
 
-  const save = useCallback(async () => {
-    setSaveError(null);
-    const res = await form.submit();
-    if (res.ok) onSaved(savedMessage, res.record);
-    else if (res.reason === 'error') setSaveError(res.message);
-  }, [form, onSaved, savedMessage]);
-
   const advanced = props.chrome !== 'sheet' || props.expanded || showMore;
   const expand = useCallback(() => {
     setShowMore(true);
     props.onExpand();
   }, [props]);
+
+  const save = useCallback(async () => {
+    setSaveError(null);
+    const res = await form.submit();
+    if (res.ok) onSaved(savedMessage, res.record);
+    else if (res.reason === 'error') setSaveError(res.message);
+    else if (res.reason === 'invalid' && !advanced) expand();
+  }, [form, onSaved, savedMessage, advanced, expand]);
 
   return { save, saveError, advanced, expand };
 }

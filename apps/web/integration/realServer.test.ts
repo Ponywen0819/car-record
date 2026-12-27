@@ -184,3 +184,85 @@ describe('client ↔ real server', () => {
     expect(await withToken.engine.syncNow()).toMatchObject({ state: 'idle', pending: 0 });
   });
 });
+
+/** What pg_dump / pg_restore round-trips, for the tables sync depends on. */
+async function backup() {
+  const all = async (table: string) => (await server.store.db.query(`SELECT * FROM ${table}`)).rows;
+  const tables = { meta: await all('meta'), records: await all('records'), applied_mutations: await all('applied_mutations') };
+  return async function restore() {
+    for (const [table, rows] of Object.entries(tables)) {
+      await server.store.db.query(`DELETE FROM ${table}`);
+      for (const row of rows) {
+        const cols = Object.keys(row);
+        await server.store.db.query(
+          `INSERT INTO ${table} (${cols.join()}) VALUES (${cols.map((_, i) => `$${i + 1}`).join()})`,
+          cols.map((c) => (c === 'data' ? JSON.stringify(row[c]) : row[c])),
+        );
+      }
+    }
+  };
+}
+
+describe('after the server database is restored from an older backup', () => {
+  it('uploads what the backup lacks, and still receives new changes once revs pass the old cursor', async () => {
+    const a = device();
+    const b = device();
+    const { vehicle, fuel } = await addVehicleAndFuel(a.db);
+    await a.engine.syncNow();
+    await b.engine.syncNow();
+    const restore = await backup();
+
+    // After the backup: a new record, an edit and a delete, all synced to A.
+    const later = await saveRecord(a.db, 'fuel', { ...fuel, id: undefined, odometer: 53000 }, Date.now() + 1);
+    await saveRecord(a.db, 'vehicles', { ...vehicle, name: '備份後改名' }, Date.now() + 1);
+    await softDelete(a.db, 'fuel', fuel.id, Date.now() + 1);
+    await a.engine.syncNow();
+
+    await restore();
+    // B writes enough that the server's rev passes A's cursor.
+    const fromB = [];
+    for (let i = 0; i < 6; i++) {
+      fromB.push(await saveRecord(b.db, 'fuel', { ...fuel, id: undefined, odometer: 60000 + i }));
+      await b.engine.syncNow();
+    }
+
+    expect(await a.engine.syncNow()).toMatchObject({ state: 'idle', pending: 0, failed: 0 });
+    for (const r of fromB) expect(await getRecord(a.db, 'fuel', r.id)).toBeDefined();
+
+    const fresh = device();
+    await fresh.engine.syncNow();
+    expect((await getRecord(fresh.db, 'vehicles', vehicle.id))?.name).toBe('備份後改名');
+    expect(await getRecord(fresh.db, 'fuel', later.id)).toBeDefined();
+    expect((await getRecord(fresh.db, 'fuel', fuel.id))?.deletedAt).toBeDefined();
+  });
+
+  it('a newer server version wins over the older copy on the phone', async () => {
+    const a = device();
+    const b = device();
+    const { vehicle } = await addVehicleAndFuel(a.db);
+    const restore = await backup(); // empty server
+    await a.engine.syncNow();
+    await b.engine.syncNow();
+
+    await restore();
+    await saveRecord(b.db, 'vehicles', { ...vehicle, name: '還原後改的' }, Date.now() + 1);
+    await b.engine.syncNow();
+    await a.engine.syncNow();
+
+    expect((await getRecord(a.db, 'vehicles', vehicle.id))?.name).toBe('還原後改的');
+  });
+
+  it('refills an emptied database from the phone', async () => {
+    const a = device();
+    const { fuel } = await addVehicleAndFuel(a.db);
+    const restore = await backup();
+    await a.engine.syncNow();
+
+    await restore();
+    await a.engine.syncNow();
+
+    const fresh = device();
+    await fresh.engine.syncNow();
+    expect(await getRecord(fresh.db, 'fuel', fuel.id)).toBeDefined();
+  });
+});

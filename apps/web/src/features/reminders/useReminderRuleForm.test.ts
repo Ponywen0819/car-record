@@ -43,6 +43,39 @@ describe('useReminderRuleForm', () => {
     });
     expect(res).toEqual({ ok: false, reason: 'invalid' });
     expect(result.current.errors.everyKm).toBe('里程或月數至少填一個');
+
+    // Filling everyMonths clears the cross-field error on everyKm
+    act(() => result.current.setField('everyMonths', '6'));
+    expect(result.current.errors.everyKm).toBeUndefined();
+  });
+
+  it('keeps an existing itemKey in itemOptions even if fuelType no longer includes it, and checks active snooze', () => {
+    const ev: Vehicle = { ...vehicle, fuelType: 'ev' };
+    const record: ReminderRule = {
+      id: 'r-oil',
+      vehicleId: 'v1',
+      itemKey: 'engine_oil',
+      label: '機油',
+      everyKm: 5000,
+      everyMonths: 6,
+      enabled: true,
+      snoozeUntilDate: '2026-11-10',
+      createdAt: 4,
+      updatedAt: 4,
+    };
+    const { result } = renderHook(() =>
+      useReminderRuleForm({
+        db,
+        vehicle: ev,
+        record,
+        existingKeys: ['engine_oil'],
+        today: '2026-11-23',
+        currentOdometer: 50000,
+      }),
+    );
+    expect(result.current.itemOptions.some((o) => o.value === 'engine_oil')).toBe(true);
+    // Snooze expired on 2026-11-10 vs today 2026-11-23
+    expect(result.current.snoozed).toBe(false);
   });
 
   it('saves an edited rule and can clear the snooze', async () => {

@@ -14,6 +14,8 @@ export function syncChipInfo(status: SyncStatus): { label: string; tone: Tone } 
       tone: 'medium',
     };
   }
+  // No 「同步錯誤：」 prefix: it gets cut off in the phone header.
+  if (status.lastError === 'login-required') return { label: '請重新登入', tone: 'danger' };
   if (status.state === 'error') {
     const reason = status.lastError ? (ERROR_LABELS[status.lastError] ?? status.lastError) : undefined;
     return { label: reason ? `同步錯誤：${reason}` : '同步錯誤', tone: 'danger' };
@@ -23,15 +25,17 @@ export function syncChipInfo(status: SyncStatus): { label: string; tone: Tone } 
   return { label: '✓ 已同步', tone: 'success' };
 }
 
-export function SyncChip(props: { status: SyncStatus; onTap: () => void }) {
+export function SyncChip(props: { status: SyncStatus; onTap: () => void; reload?: () => void }) {
   const info = syncChipInfo(props.status);
   // With failed uploads a plain "sync now" would be a no-op — the tap leads to the details.
-  const tapHint = props.status.failed > 0 ? '點一下查看上傳失敗原因' : '點一下立即同步';
+  // A full navigation is the only way to reach the auth proxy's login page.
+  const needsLogin = props.status.lastError === 'login-required';
+  const tapHint = needsLogin ? '點一下重新登入' : props.status.failed > 0 ? '點一下查看上傳失敗原因' : '點一下立即同步';
   return (
     <button
       type="button"
       className={`sync-chip tone-${info.tone} pressable`}
-      onClick={props.onTap}
+      onClick={needsLogin ? (props.reload ?? (() => window.location.reload())) : props.onTap}
       aria-label={`${info.label}，${tapHint}`}
     >
       {info.label}

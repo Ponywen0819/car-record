@@ -192,9 +192,9 @@ describe('GET /api/sync/pull', () => {
     const a = await pull(app, '?since=1');
     expect(pullResponseSchema.parse(a.body).changes.map((c) => c.record.rev)).toEqual([2]);
     const b = await pull(app, '?since=2');
-    expect(pullResponseSchema.parse(b.body)).toEqual({ changes: [], cursor: 2, hasMore: false });
+    expect(pullResponseSchema.parse(b.body)).toMatchObject({ changes: [], cursor: 2, hasMore: false });
     const c = await pull(app, '?since=50');
-    expect(c.body).toEqual({ changes: [], cursor: 50, hasMore: false });
+    expect(c.body).toEqual({ changes: [], cursor: 0, hasMore: false, reset: true });
   });
 
   it('only returns the latest version of an overwritten record', async () => {
@@ -292,5 +292,28 @@ describe('persistence', () => {
     // rev keeps increasing
     const next = await push(second.app, [mutation('vehicles', vehicle())]);
     expect(next.body.results[0].rev).toBe(2);
+  });
+});
+
+describe('push hardening', () => {
+  it('rejects only the mutation with a lone surrogate (JSONB cannot store it), not the whole batch', async () => {
+    const { app } = await makeApp();
+    const { res, body } = await push(app, [
+      mutation('vehicles', vehicle({ id: 'bad', name: 'x\ud800' }), 'bad'),
+      mutation('vehicles', vehicle({ id: 'ok' }), 'ok'),
+    ]);
+    expect(res.status).toBe(200);
+    expect(body.results.map((r: { status: string }) => r.status)).toEqual(['rejected', 'applied']);
+  });
+
+  it('refuses a non-JSON content type, so a cross-site form cannot write (CSRF)', async () => {
+    const { app, store } = await makeApp();
+    const res = await app.request('/api/sync/push', {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain' },
+      body: JSON.stringify({ mutations: [mutation('vehicles', vehicle())] }),
+    });
+    expect(res.status).toBe(415);
+    expect((await store.pull(0, 10)).changes).toEqual([]);
   });
 });

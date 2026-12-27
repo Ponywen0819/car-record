@@ -79,7 +79,7 @@ function concatBytes(a: Uint8Array, b: Uint8Array): Uint8Array {
   return out;
 }
 
-function decodeBase64(bytes: Uint8Array): Uint8Array {
+function decodeBase64(bytes: Uint8Array, allowTrailingSingle = false): Uint8Array {
   const vals: number[] = [];
   let padSeen = false;
   for (let i = 0; i < bytes.length; i++) {
@@ -95,7 +95,8 @@ function decodeBase64(bytes: Uint8Array): Uint8Array {
     vals.push(B64_LOOKUP[b]!);
   }
   if (vals.length % 4 === 1) {
-    throw new EInvoiceError('Invalid Base64 length in e-invoice QR code');
+    if (allowTrailingSingle) vals.pop();
+    else throw new EInvoiceError('Invalid Base64 length in e-invoice QR code');
   }
   const out = new Uint8Array(Math.floor((vals.length * 3) / 4));
   let o = 0;
@@ -196,7 +197,12 @@ export function parseEInvoice(codes: readonly Uint8Array[]): EInvoice {
     } else if (encoding === '1') {
       decoded = new TextDecoder('utf-8').decode(concatBytes(leftPayload, rightPayload));
     } else if (encoding === '2') {
-      const bytes = concatBytes(decodeBase64(leftPayload), decodeBase64(rightPayload));
+      // Some issuers emit one Base64 stream split across left and right QR codes (MOF spec),
+      // while others encode left and right as two independent padded Base64 runs.
+      const separateRuns = leftPayload.includes(0x3d);
+      const bytes = separateRuns
+        ? concatBytes(decodeBase64(leftPayload), decodeBase64(rightPayload))
+        : decodeBase64(concatBytes(leftPayload, rightPayload), !right);
       decoded = new TextDecoder('utf-8').decode(bytes);
     } else {
       throw new EInvoiceError(`Unsupported e-invoice encoding: ${encoding}`);
@@ -220,6 +226,9 @@ export function parseEInvoice(codes: readonly Uint8Array[]): EInvoice {
 const isFuelItem = (item: EInvoiceItem): boolean =>
   item.name.includes('汽油') || item.name.includes('柴油') || item.name.includes('無鉛');
 
+const isPositiveFuelItem = (item: EInvoiceItem): boolean =>
+  isFuelItem(item) && item.quantity > 0 && item.unitPrice >= 0;
+
 function detectFuelGrade(name: string): string | undefined {
   if (name.includes('柴油')) return '柴油';
   if (name.includes('98')) return '98';
@@ -230,12 +239,12 @@ function detectFuelGrade(name: string): string | undefined {
 
 /** Extract fuel form prefill values from a parsed e-invoice, or undefined if not a fuel receipt. */
 export function fuelFromInvoice(inv: EInvoice): FuelInvoiceFill | undefined {
-  const fuel = inv.items.find(isFuelItem);
+  const fuel = inv.items.find(isPositiveFuelItem);
   if (!fuel) return undefined;
 
   const total = inv.items.every(isFuelItem)
-    ? inv.totalAmount
-    : Math.round(fuel.quantity * fuel.unitPrice);
+    ? Math.max(0, inv.totalAmount)
+    : Math.max(0, Math.round(fuel.quantity * fuel.unitPrice));
 
   const out: FuelInvoiceFill = {
     invoiceNumber: inv.invoiceNumber,

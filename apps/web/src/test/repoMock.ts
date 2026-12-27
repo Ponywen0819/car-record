@@ -33,3 +33,20 @@ export const listActive = vi.fn(async (): Promise<any[]> => []);
 export const importRecords = vi.fn(async (_db: CarDB, tables: Record<string, unknown[] | undefined>) =>
   Object.values(tables).reduce((sum, rows) => sum + (rows?.length ?? 0), 0),
 );
+
+export const saveVehicleWithRules = vi.fn(
+  async (
+    db: CarDB,
+    vehicleDraft: Record<string, unknown>,
+    buildRules: (v: any) => Record<string, unknown>[],
+    now = 1000,
+  ): Promise<any> => {
+    const saved = await saveRecord(db, 'vehicles', vehicleDraft, now);
+    for (const rule of buildRules(saved)) {
+      await saveRecord(db, 'reminderRules', rule, now);
+    }
+    return saved;
+  },
+);
+
+export const findInvoiceDuplicate = vi.fn(async () => undefined);

@@ -1,17 +1,22 @@
-import { useCallback } from 'react';
+import { useCallback, useEffect, useRef } from 'react';
 import { BackButton, Page, PageHeader } from '@ponywen0819/ui-kit';
-import type { RouteComponentProps } from 'react-router-dom';
+import { useHistory, type RouteComponentProps } from 'react-router-dom';
 import { useVehicleContext } from '../../app/vehicleContext';
 import { FormHost } from '../../app/FormHost';
 import type { FormRequest } from '../../app/formRequest';
+import { useDiscardGuard } from '../../app/useDiscardGuard';
 import { useGoBack } from '../../app/useGoBack';
+import { useIsDesktop } from '../../hooks/useMediaQuery';
 import type { RecordTable } from './recordsModel';
 
 /** /records/:table/:id — full-page edit of a fuel / maintenance / expense record. */
 export function EditRecordPage(props: RouteComponentProps<{ table: string; id: string }>) {
   const { table, id } = props.match.params;
   const { data } = useVehicleContext();
+  const history = useHistory();
   const goBack = useGoBack('/records');
+  const guard = useDiscardGuard(useIsDesktop());
+  const dirtyRef = useRef(false);
 
   const request: FormRequest | null = (() => {
     switch (table as RecordTable) {
@@ -33,6 +38,48 @@ export function EditRecordPage(props: RouteComponentProps<{ table: string; id: s
   })();
 
   const noop = useCallback(() => {}, []);
+  const onDirtyChange = useCallback((d: boolean) => {
+    dirtyRef.current = d;
+  }, []);
+
+  useEffect(() => {
+    dirtyRef.current = false;
+  }, [table, id]);
+
+  useEffect(() => {
+    if (!request) return;
+    let unblock: (() => void) | null = null;
+    unblock = history.block((nextLocation, action) => {
+      if (!dirtyRef.current) return;
+      void guard(true).then((ok) => {
+        if (!ok) return;
+        dirtyRef.current = false;
+        unblock?.();
+        if (action === 'REPLACE') history.replace(nextLocation);
+        else history.push(nextLocation);
+      });
+      return false;
+    });
+    return () => {
+      unblock?.();
+    };
+  }, [history, guard, request]);
+
+  const onClose = useCallback(
+    (saved: boolean) => {
+      if (saved) {
+        dirtyRef.current = false;
+        goBack();
+        return;
+      }
+      void guard(dirtyRef.current).then((ok) => {
+        if (!ok) return;
+        dirtyRef.current = false;
+        goBack();
+      });
+    },
+    [goBack, guard],
+  );
 
   if (request) {
     return (
@@ -43,8 +90,8 @@ export function EditRecordPage(props: RouteComponentProps<{ table: string; id: s
           chrome="page"
           expanded
           onExpand={noop}
-          onDirtyChange={noop}
-          onClose={goBack}
+          onDirtyChange={onDirtyChange}
+          onClose={onClose}
         />
       </div>
     );

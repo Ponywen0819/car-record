@@ -191,7 +191,8 @@ export function useFuelForm(o: UseFuelFormOptions) {
     }
     if (!guard.allow(odometer, values.date)) return { ok: false, reason: 'warning' };
 
-    const solved = solvePrice({ amount, unitPrice, total });
+    // Only solve when at least one price field is blank; never overwrite an explicit 0.
+    const solved = unitPrice === undefined || total === undefined ? solvePrice({ amount, unitPrice, total }) : {};
     const legacyPhotos = o.record?.photoIds && o.record.photoIds.length > 0 ? o.record.photoIds : undefined;
     const draft = compact({
       id: o.record?.id,
@@ -200,8 +201,8 @@ export function useFuelForm(o: UseFuelFormOptions) {
       date: values.date,
       odometer,
       amount: solved.amount ?? amount,
-      unitPrice: solved.unitPrice,
-      cost: solved.total,
+      unitPrice: unitPrice !== undefined ? unitPrice : solved.unitPrice,
+      cost: total !== undefined ? total : solved.total,
       isFull: values.isFull,
       station: trimOrUndefined(values.station),
       grade: trimOrUndefined(values.grade),

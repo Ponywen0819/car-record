@@ -93,6 +93,25 @@ describe('editing items', () => {
     act(() => result.current.toggleItem('tires'));
     expect(result.current.values.items).toEqual([]);
   });
+
+  it('clears per-item cost error on edit and computes itemsTotal consistently with parseDecimal', async () => {
+    const { result } = setup();
+    act(() => result.current.setItemCost('engine_oil', 'abc'));
+    await act(async () => {
+      await result.current.submit();
+    });
+    expect(result.current.errors['itemCost.engine_oil']).toBe('格式不正確');
+
+    act(() => result.current.setItemCost('engine_oil', '５００'));
+    expect(result.current.errors['itemCost.engine_oil']).toBeUndefined();
+    expect(result.current.itemsTotal).toBe(500);
+
+    // Whitespace and negative values must not show bogus totals
+    act(() => result.current.setItemCost('engine_oil', '   '));
+    expect(result.current.itemsTotal).toBeNull();
+    act(() => result.current.setItemCost('engine_oil', '-500'));
+    expect(result.current.itemsTotal).toBeNull();
+  });
 });
 
 describe('submit', () => {
