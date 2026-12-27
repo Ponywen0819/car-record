@@ -31,7 +31,50 @@ describe('static files', () => {
     expect(res.status).toBe(200);
     expect(res.headers.get('content-type')).toMatch(/^text\/html/);
     expect(res.headers.get('cache-control')).toBe('no-cache');
+    expect(res.headers.get('x-content-type-options')).toBe('nosniff');
     expect(await res.text()).toBe(INDEX);
+  });
+
+  it.each(['GET', 'HEAD'])('returns a bodyless 304 for a matching %s of a compressed asset', async (method) => {
+    const { app } = await makeApp({ staticDir: makeStatic() });
+    const asset = '/assets/index-abc123.js';
+    const initial = await app.request(asset, { headers: { 'Accept-Encoding': 'gzip' } });
+    const tag = initial.headers.get('etag')!;
+    expect(tag).toMatch(/^W\/"[^"]+"$/);
+    const res = await app.request(asset, {
+      method,
+      headers: { 'Accept-Encoding': 'gzip', 'If-None-Match': `"different,one", ${tag.slice(2)}` },
+    });
+    expect(res.status).toBe(304);
+    expect(await res.text()).toBe('');
+    expect(res.headers.get('content-length')).toBeNull();
+    expect(res.headers.get('etag')).toBe(tag);
+    expect(res.headers.get('cache-control')).toBe(initial.headers.get('cache-control'));
+    expect(res.headers.get('vary')).toBe(initial.headers.get('vary'));
+    expect(res.headers.get('x-content-type-options')).toBe('nosniff');
+  });
+
+  it('revalidates the SPA fallback and returns new HTML after replacement', async () => {
+    const staticDir = makeStatic();
+    const { app } = await makeApp({ staticDir });
+    const initial = await app.request('/');
+    const headers = { 'If-None-Match': initial.headers.get('etag')! };
+    expect((await app.request('/settings', { headers })).status).toBe(304);
+    const replacement = INDEX.replace('Car Record', 'New Record');
+    fs.writeFileSync(path.join(staticDir, 'index.new'), replacement);
+    fs.renameSync(path.join(staticDir, 'index.new'), path.join(staticDir, 'index.html'));
+
+    const res = await app.request('/settings', { headers });
+    expect(res.status).toBe(200);
+    expect(res.headers.get('etag')).not.toBe(headers['If-None-Match']);
+    expect(await res.text()).toBe(replacement);
+  });
+
+  it('honors the wildcard only when a static representation exists', async () => {
+    const { app } = await makeApp({ staticDir: makeStatic() });
+    const headers = { 'If-None-Match': '*' };
+    expect((await app.request('/sw.js', { headers })).status).toBe(304);
+    expect((await app.request('/missing.js', { headers })).status).toBe(404);
   });
 
   it('does not require auth for static files even when apiToken is set', async () => {

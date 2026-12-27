@@ -125,14 +125,18 @@ function Main(props: { initialAdd: AddKind | null }) {
 export default function App(props: { services: Services; initialAdd?: AddKind | null }) {
   return (
     <OverlayProvider>
-      <ErrorBoundary>
+      <div className="app-layout">
         <SwUpdatePrompt />
-        <ServicesProvider services={props.services}>
-          <VehicleSelectionProvider loading={<Splash />}>
-            <Main initialAdd={props.initialAdd ?? null} />
-          </VehicleSelectionProvider>
-        </ServicesProvider>
-      </ErrorBoundary>
+        <div className="app-viewport">
+          <ErrorBoundary>
+            <ServicesProvider services={props.services}>
+              <VehicleSelectionProvider loading={<Splash />}>
+                <Main initialAdd={props.initialAdd ?? null} />
+              </VehicleSelectionProvider>
+            </ServicesProvider>
+          </ErrorBoundary>
+        </div>
+      </div>
     </OverlayProvider>
   );
 }

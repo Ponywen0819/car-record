@@ -42,7 +42,7 @@ function validate<T extends TableName>(table: T, record: object): TableRecordMap
   return schema.parse(withoutRev(record));
 }
 
-function outboxEntry(table: TableName, record: AnyRecord, now: number): OutboxEntry {
+export function outboxEntry(table: TableName, record: AnyRecord, now: number): OutboxEntry {
   return {
     mutationId: uuidv7(now),
     table,

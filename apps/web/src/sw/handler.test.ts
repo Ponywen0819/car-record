@@ -273,6 +273,18 @@ describe('SW bypass rules (Network-Only)', () => {
 });
 
 describe('SW navigation (Network-First)', () => {
+  it('serves the cached shell when the server is down behind the gateway (5xx)', async () => {
+    const caches = new MemoryCacheStorage();
+    await (await caches.open(SHELL_CACHE_NAME)).put(`${ORIGIN}/index.html`, fakeResponse({ body: 'shell' }));
+    const handler = createSwHandler(MANIFEST, {
+      origin: ORIGIN,
+      caches,
+      fetch: async () => fakeResponse({ body: 'bad gateway', status: 502 }),
+    });
+    const res = await handler.handleFetch(fakeRequest('/', { mode: 'navigate' }))!;
+    expect(await res.text()).toBe('shell');
+  });
+
   it('fetches the original request directly, returns fresh HTML, and updates the shell cache', async () => {
     const { caches, fetchSpy, handler } = makeHarness();
     await handler.handleInstall();
@@ -333,7 +345,8 @@ describe('SW navigation (Network-First)', () => {
       const res = await handler.handleFetch(fakeRequest('/', { mode: 'navigate' }), (p) => pending.push(p));
       await Promise.all(pending);
 
-      expect(res!.status).toBe(c.status);
+      // 5xx falls back to the precached shell; everything else passes through.
+      expect(res!.status).toBe(c.status! >= 500 ? 200 : c.status);
       expect(await caches.has(SHELL_CACHE_NAME)).toBe(false);
     }
   });

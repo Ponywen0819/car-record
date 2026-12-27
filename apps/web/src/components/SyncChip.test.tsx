@@ -47,3 +47,14 @@ describe('<SyncChip>', () => {
     expect(screen.getByRole('button').getAttribute('aria-label')).toContain('立即同步');
   });
 });
+
+describe('expired login', () => {
+  it('says so, and tapping reloads so the auth proxy can show its login page', async () => {
+    const reload = vi.fn();
+    const onTap = vi.fn();
+    render(<SyncChip status={s({ state: 'error', lastError: 'login-required' })} onTap={onTap} reload={reload} />);
+    await userEvent.click(screen.getByRole('button', { name: /重新登入/ }));
+    expect(reload).toHaveBeenCalledOnce();
+    expect(onTap).not.toHaveBeenCalled();
+  });
+});

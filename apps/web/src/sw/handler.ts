@@ -164,7 +164,9 @@ export function createSwHandler(manifest: readonly ManifestItem[], deps: SwDeps)
       );
     });
 
-    if (outcome.kind === 'response') {
+    // 5xx = the gateway is up but the server isn't: same as offline, so fall through to the cache.
+    const serverDown = outcome.kind === 'response' && outcome.response.status >= 500;
+    if (outcome.kind === 'response' && !serverDown) {
       if (isCacheableHtml(outcome.response)) {
         const update = saveShell(outcome.response.clone());
         if (waitUntil) waitUntil(update);
@@ -194,6 +196,7 @@ export function createSwHandler(manifest: readonly ManifestItem[], deps: SwDeps)
     }
 
     if (cached) return cached;
+    if (outcome.kind === 'response') return outcome.response;
     throw outcome.error;
   }
 
