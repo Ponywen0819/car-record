@@ -4,7 +4,6 @@ export type Tone = 'success' | 'warning' | 'medium' | 'danger' | 'primary';
 
 const ERROR_LABELS: Record<string, string> = {
   unauthorized: '未授權',
-  'login-required': '請點此重新登入',
 };
 
 export function syncChipInfo(status: SyncStatus): { label: string; tone: Tone } {
@@ -15,6 +14,8 @@ export function syncChipInfo(status: SyncStatus): { label: string; tone: Tone } 
       tone: 'medium',
     };
   }
+  // No 「同步錯誤：」 prefix: it gets cut off in the phone header.
+  if (status.lastError === 'login-required') return { label: '請重新登入', tone: 'danger' };
   if (status.state === 'error') {
     const reason = status.lastError ? (ERROR_LABELS[status.lastError] ?? status.lastError) : undefined;
     return { label: reason ? `同步錯誤：${reason}` : '同步錯誤', tone: 'danger' };

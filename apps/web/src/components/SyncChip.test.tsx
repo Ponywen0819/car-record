@@ -22,6 +22,9 @@ describe('syncChipInfo', () => {
     expect(syncChipInfo(s({ state: 'error', lastError: 'unauthorized' })).label).toBe('同步錯誤：未授權');
     expect(syncChipInfo(s({ failed: 1 })).label).toBe('⚠ 1 筆上傳失敗');
   });
+  it('keeps the expired-login label short enough for the phone header', () => {
+    expect(syncChipInfo(s({ state: 'error', lastError: 'login-required' })).label).toBe('請重新登入');
+  });
   it('shows syncing', () => {
     expect(syncChipInfo(s({ state: 'syncing' })).label).toBe('同步中…');
   });
