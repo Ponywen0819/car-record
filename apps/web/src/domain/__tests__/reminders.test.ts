@@ -146,6 +146,20 @@ describe('computeReminderStatus — km and months (whichever first)', () => {
     expect(slow.estimatedDueDate).toBe('2027-03-01');
   });
 
+  it('ignores out-of-range km-projected dates when dailyKm is tiny so dueDate is preserved and valid', () => {
+    const brake = rule({ itemKey: 'brake_fluid', everyKm: 40000, everyMonths: 24 });
+    const m = maint({ date: '2026-11-23', odometer: 10000, itemKeys: ['brake_fluid'] });
+    // 40000 / 0.01 = 4,000,000 days (> year 9999)
+    const tiny = computeReminderStatus(brake, ctx({ maintenance: [m], currentOdometer: 10000, dailyKm: 0.01 }));
+    expect(tiny.estimatedDueDate).toBe('2028-11-23');
+    // 40000 / 0.0003 overflows JS Date max
+    const overflow = computeReminderStatus(brake, ctx({ maintenance: [m], currentOdometer: 10000, dailyKm: 0.0003 }));
+    expect(overflow.estimatedDueDate).toBe('2028-11-23');
+    // Overdue with tiny dailyKm projects into negative BCE year
+    const negYear = computeReminderStatus(brake, ctx({ maintenance: [m], currentOdometer: 60000, dailyKm: 0.01 }));
+    expect(negYear.estimatedDueDate).toBe('2028-11-23');
+  });
+
   it('only evaluates time when currentOdometer is null', () => {
     const s = computeReminderStatus(both, ctx({ maintenance: [lastOil], dailyKm: 50 }));
     expect(s.remainingKm).toBeUndefined();

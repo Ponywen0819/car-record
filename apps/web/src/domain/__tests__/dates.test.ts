@@ -77,6 +77,11 @@ describe('addDays', () => {
     }
     expect(daysBetween('2025-12-25', d)).toBe(800);
   });
+
+  it('does not remap years 0000-0099 to 1900-1999', () => {
+    expect(addDays('0026-01-01', 1)).toBe('0026-01-02');
+    expect(daysBetween('0026-01-01', '2026-01-01')).toBe(730485);
+  });
 });
 
 describe('addMonths', () => {

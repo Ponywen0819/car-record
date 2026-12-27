@@ -94,6 +94,28 @@ describe('parseEInvoice — the spec examples', () => {
     expect(inv.items).toEqual(SPEC_ITEMS);
   });
 
+  it('decodes Base64 items split at arbitrary non-4-char boundaries across left and right QR codes', () => {
+    const fullB64 = Buffer.from('95無鉛汽油:30.12:31.6:礦泉水:1:20', 'utf8').toString('base64');
+    for (const splitAt of [5, 6, 7]) {
+      const inv = parseEInvoice([
+        latin(`${HEADER}:**********:2:2:2:${fullB64.slice(0, splitAt)}`),
+        latin(`**${fullB64.slice(splitAt)}`),
+      ]);
+      expect(inv.items, `splitAt=${splitAt}`).toEqual([
+        { name: '95無鉛汽油', quantity: 30.12, unitPrice: 31.6 },
+        { name: '礦泉水', quantity: 1, unitPrice: 20 },
+      ]);
+    }
+  });
+
+  it('preserves header and complete prefix items when Base64 left QR is scanned alone and ends at len % 4 === 1', () => {
+    const fullB64 = Buffer.from('95無鉛汽油:30.12:31.6:礦泉水:1:20', 'utf8').toString('base64');
+    const truncated = fullB64.slice(0, 5); // len % 4 === 1
+    const inv = parseEInvoice([latin(`${HEADER}:**********:2:2:2:${truncated}`)]);
+    expect(inv.invoiceNumber).toBe('AB11223344');
+    expect(inv.totalAmount).toBe(0x154);
+  });
+
   it('accepts the codes in any order, ignoring unrelated QR codes', () => {
     const left = utf8(`${HEADER}:**********:3:3:1:乾電池:1:105:`);
     const right = utf8('**口罩:1:210:牛奶:1:25');
@@ -198,6 +220,33 @@ describe('fuelFromInvoice', () => {
   it('returns undefined when no item is fuel', () => {
     expect(fuelFromInvoice(invoice([{ name: '礦泉水', quantity: 1, unitPrice: 20 }]))).toBeUndefined();
     expect(fuelFromInvoice(invoice([]))).toBeUndefined();
+  });
+
+  it('ignores negative/zero discount or refund fuel lines and matches the positive fuel line', () => {
+    const discounted = fuelFromInvoice(
+      invoice(
+        [
+          { name: '95無鉛汽油折讓', quantity: 1, unitPrice: -24 },
+          { name: '95無鉛汽油', quantity: 30.12, unitPrice: 31.6 },
+        ],
+        928,
+      ),
+    );
+    expect(discounted).toEqual({
+      invoiceNumber: 'QZ87654321',
+      date: '2025-11-18',
+      amount: 30.12,
+      unitPrice: 31.6,
+      total: 928,
+      grade: '95',
+    });
+
+    expect(
+      fuelFromInvoice(invoice([{ name: '95無鉛汽油', quantity: -30, unitPrice: 31.6 }], 0)),
+    ).toBeUndefined();
+    expect(
+      fuelFromInvoice(invoice([{ name: '95無鉛汽油', quantity: 0, unitPrice: 31.6 }], 0)),
+    ).toBeUndefined();
   });
 });
 

@@ -63,6 +63,7 @@ export {
 export {
   computeReminderStatus,
   computeAllReminders,
+  isReminderSnoozed,
   snoozeReminder,
   dueItemKeys,
   computeDeadlineStatus,
