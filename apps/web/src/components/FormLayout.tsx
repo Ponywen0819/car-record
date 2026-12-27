@@ -1,7 +1,6 @@
-import type React from 'react';
+import { useId, type ReactNode } from 'react';
 import { BackButton, Button, HeaderButton, PageHeader, Switch } from '@ponywen0819/ui-kit';
 import { useKeyboardInset } from '../hooks/useKeyboardInset';
-import { useGoBack } from '../app/useGoBack';
 import { FORM_TITLE_ID, type FormChrome } from '../app/formRequest';
 import { handleEnterKey } from './enterKey';
 
@@ -16,13 +15,8 @@ export interface FormLayoutProps {
   warning?: string | null;
   error?: string | null;
   backHref?: string;
-  headerEnd?: React.ReactNode;
-  children: React.ReactNode;
-}
-
-function FormBackButton(props: { defaultHref: string }) {
-  const goBack = useGoBack(props.defaultHref);
-  return <BackButton label="返回" onClick={goBack} />;
+  headerEnd?: ReactNode;
+  children: ReactNode;
 }
 
 /** Header + scrollable fields + save bar pinned above the keyboard (visualViewport). */
@@ -37,7 +31,7 @@ export function FormLayout(props: FormLayoutProps) {
             props.chrome === 'sheet' ? (
               <HeaderButton onClick={props.onCancel}>取消</HeaderButton>
             ) : props.chrome === 'page' ? (
-              <FormBackButton defaultHref={props.backHref ?? '/records'} />
+              <BackButton label="返回" onClick={props.onCancel} />
             ) : null
           }
           end={props.headerEnd}
@@ -87,13 +81,23 @@ export function FormLayout(props: FormLayoutProps) {
 
 /** iOS-style switch as a native checkbox. */
 export function SwitchRow(props: { label: string; checked: boolean; onChange: (v: boolean) => void; hint?: string }) {
+  const hintId = useId();
   return (
     <label className="switch-row">
       <span>
         {props.label}
-        {props.hint ? <span className="ui-field-hint" style={{ display: 'block' }}>{props.hint}</span> : null}
+        {props.hint ? (
+          <span id={hintId} className="ui-field-hint" style={{ display: 'block' }}>
+            {props.hint}
+          </span>
+        ) : null}
       </span>
-      <Switch checked={props.checked} onChange={props.onChange} label={props.label} />
+      <Switch
+        checked={props.checked}
+        onChange={props.onChange}
+        label={props.label}
+        aria-describedby={props.hint ? hintId : undefined}
+      />
     </label>
   );
 }

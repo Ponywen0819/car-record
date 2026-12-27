@@ -62,6 +62,18 @@ function parseNonNegInt(raw: string | undefined, fallback: number): number | nul
   return Number.isSafeInteger(n) ? n : null;
 }
 
+/** True when any string inside a parsed value contains a literal NUL byte (U+0000). */
+function hasNulChar(v: unknown): boolean {
+  if (typeof v === 'string') return v.includes('\0');
+  if (Array.isArray(v)) return v.some(hasNulChar);
+  if (v !== null && typeof v === 'object') {
+    for (const [k, val] of Object.entries(v)) {
+      if (k.includes('\0') || hasNulChar(val)) return true;
+    }
+  }
+  return false;
+}
+
 /** Create the app; runs pending database migrations first (rejects if Postgres is unreachable). */
 export async function createApp(opts: CreateAppOptions): Promise<ServerApp> {
   const store = await Store.open(opts.database, opts.now);
@@ -114,9 +126,8 @@ export async function createApp(opts: CreateAppOptions): Promise<ServerApp> {
       const validIdx: number[] = [];
       raw.forEach((item, i) => {
         const parsed = mutationSchema.safeParse(item);
-        // JSON.stringify writes U+0000 as the 6-character escape \u0000.
-        if (parsed.success && JSON.stringify(parsed.data.record).includes('\\u0000')) {
-          // Postgres JSONB cannot store U+0000; reject this one instead of failing the whole batch.
+        if (parsed.success && hasNulChar(parsed.data)) {
+          // Postgres TEXT/JSONB cannot store U+0000; reject this one instead of failing the whole batch.
           results[i] = { mutationId: parsed.data.mutationId, status: 'rejected', error: 'NUL characters are not allowed' };
         } else if (parsed.success) {
           valid.push(parsed.data as Mutation);

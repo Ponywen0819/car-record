@@ -63,7 +63,7 @@ export function NumberInput(props: NumberInputProps) {
             }, 0);
           }}
           onKeyDown={(e) => {
-            if (e.key === 'Enter' && props.onEnter) {
+            if (e.key === 'Enter' && !e.nativeEvent.isComposing && props.onEnter) {
               e.preventDefault();
               props.onEnter();
             }
@@ -105,7 +105,7 @@ export function TextInput(props: TextInputProps) {
           required={props.required}
           onChange={(e) => props.onChange(e.target.value)}
           onKeyDown={(e) => {
-            if (e.key === 'Enter' && props.onEnter) {
+            if (e.key === 'Enter' && !e.nativeEvent.isComposing && props.onEnter) {
               e.preventDefault();
               props.onEnter();
             }

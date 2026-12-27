@@ -30,10 +30,17 @@ export function prepareQrReader(overrides?: QrReaderOverrides): void {
  * (preserving Big5 / binary bytes without UTF-8 text conversion).
  */
 export async function decodeQrCodes(image: QrImageSource): Promise<Uint8Array[]> {
-  const { prepareZXingModule, readBarcodes } = await import('zxing-wasm/reader');
+  const { prepareZXingModule, purgeZXingModule, readBarcodes } = await import('zxing-wasm/reader');
   if (needsPrepare) {
-    prepareZXingModule({ overrides: currentOverrides, fireImmediately: false });
-    needsPrepare = false;
+    try {
+      await prepareZXingModule({ overrides: currentOverrides, fireImmediately: true });
+      needsPrepare = false;
+    } catch (err) {
+      // Clear zxing-wasm's cached rejected promise so a retry after network recovery works.
+      purgeZXingModule();
+      needsPrepare = true;
+      throw err;
+    }
   }
   const results = await readBarcodes(image as Blob | ImageData, {
     formats: ['QRCode'],

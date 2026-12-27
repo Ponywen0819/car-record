@@ -253,6 +253,29 @@ describe('push results', () => {
     expect(await db.outbox.count()).toBe(0);
   });
 
+  it.each([408, 429])('HTTP %i keeps outbox entries pending (transient retry) instead of marking them failed', async (code) => {
+    const { db, server } = setup();
+    await saveRecord(db, 'vehicles', vehicleDraft(), 1);
+    const engine = createSyncEngine({
+      db,
+      online: () => true,
+      fetch: (async () => new Response('try again later', { status: code })) as typeof fetch,
+    });
+    const status = await engine.syncNow();
+    expect(status.state).toBe('error');
+    expect(status.pending).toBe(1);
+    expect(status.failed).toBe(0);
+    expect((await db.outbox.toArray())[0]).toMatchObject({ status: 'pending', attempts: 1 });
+    void server;
+  });
+
+  it('falls back to cursor 0 if persisted cursor is not a safe integer', async () => {
+    const { db, server, engine } = setup();
+    await db.meta.put({ key: META_CURSOR, value: Number.POSITIVE_INFINITY });
+    await engine.syncNow();
+    expect(server.requestsTo('/api/sync/pull')[0]!.query['since']).toBe('0');
+  });
+
   it("network error → state 'offline', entry stays pending, attempts++", async () => {
     const { db, server, engine } = setup();
     await saveRecord(db, 'vehicles', vehicleDraft(), 1);

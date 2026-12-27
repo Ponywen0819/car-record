@@ -1,7 +1,7 @@
 import { useCallback } from 'react';
 import type { FuelType, Vehicle } from '@car-record/shared';
 import { defaultReminderRules } from '../../domain';
-import { saveRecord, type Draft } from '../../db/repository';
+import { saveRecord, saveVehicleWithRules, type Draft } from '../../db/repository';
 import type { CarDB } from '../../db/db';
 import { compact, formatInputNumber, isBlank } from '../../lib/format';
 import {
@@ -81,13 +81,15 @@ export function useVehicleForm(o: UseVehicleFormOptions) {
     const isNew = o.record === undefined;
     return run(async () => {
       const now = o.now?.() ?? Date.now();
-      const saved = await saveRecord(o.db, 'vehicles', draft as Draft<'vehicles'>, now);
       if (isNew) {
-        for (const rule of defaultReminderRules(saved, now)) {
-          await saveRecord(o.db, 'reminderRules', toDraft(rule) as Draft<'reminderRules'>, now);
-        }
+        return saveVehicleWithRules(
+          o.db,
+          draft as Draft<'vehicles'>,
+          (saved) => defaultReminderRules(saved, now).map((r) => toDraft(r) as Draft<'reminderRules'>),
+          now,
+        );
       }
-      return saved;
+      return saveRecord(o.db, 'vehicles', draft as Draft<'vehicles'>, now);
     });
   }, [values, setErrors, o, run]);
 

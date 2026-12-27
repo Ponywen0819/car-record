@@ -209,7 +209,9 @@ export function createSyncEngine(options: SyncEngineOptions): SyncEngine {
       throw new SyncFailure('network', err instanceof Error ? err.message : 'network error');
     }
     if (res.status === 401) throw new SyncFailure('unauthorized', 'unauthorized');
-    if (res.status >= 500) throw new SyncFailure('server', `server error ${res.status}`);
+    if (res.status === 408 || res.status === 429 || res.status >= 500) {
+      throw new SyncFailure('server', `server error ${res.status}`);
+    }
     return res;
   }
 
@@ -326,7 +328,7 @@ export function createSyncEngine(options: SyncEngineOptions): SyncEngine {
 
   async function pull(): Promise<void> {
     const stored = (await db.meta.get(META_CURSOR))?.value;
-    let cursor = typeof stored === 'number' && stored >= 0 ? stored : 0;
+    let cursor = typeof stored === 'number' && Number.isSafeInteger(stored) && stored >= 0 ? stored : 0;
     for (;;) {
       const res = await request(`/api/sync/pull?since=${cursor}&limit=${pullLimit}`);
       if (!res.ok) throw new SyncFailure('invalid', `pull failed: HTTP ${res.status}`);
@@ -456,6 +458,7 @@ export function createSyncEngine(options: SyncEngineOptions): SyncEngine {
   }
 
   const onOnline = (): void => {
+    failures = 0;
     clearRetry();
     autoSync();
   };

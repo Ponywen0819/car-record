@@ -78,4 +78,9 @@ describe('completeDeadline', () => {
   it('returns null for a soft-deleted deadline', () => {
     expect(completeDeadline(deadline({ dueDate: '2026-12-01', repeatEveryMonths: 12, deletedAt: 1 }), today)).toBeNull();
   });
+
+  it('returns null instead of looping/overflowing past year 9999', () => {
+    expect(completeDeadline(deadline({ dueDate: '2026-01-01', repeatEveryMonths: 100000 }), today)).toBeNull();
+    expect(completeDeadline(deadline({ dueDate: '9999-11-01', repeatEveryMonths: 1 }), '9999-12-01')).toBeNull();
+  });
 });

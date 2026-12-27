@@ -16,11 +16,13 @@ const HOME_REMINDER_LIMIT = 5;
 
 function VehicleCard() {
   const { vehicle, state } = useVehicleContext();
-  const { vehicles, setCurrentId } = useVehicleSelection();
+  const { vehicles, current, setCurrentId } = useVehicleSelection();
   const start = useRef<{ x: number; y: number } | null>(null);
-  const index = vehicles.findIndex((v) => v.id === vehicle.id);
+  const activeId = current?.id ?? vehicle.id;
+  const index = vehicles.findIndex((v) => v.id === activeId);
   const multi = vehicles.length > 1;
   const go = (delta: number) => {
+    if (index < 0) return;
     const next = vehicles[(index + delta + vehicles.length) % vehicles.length];
     if (next) setCurrentId(next.id);
   };
@@ -69,7 +71,7 @@ function VehicleCard() {
       {multi ? (
         <div className="dots" aria-hidden="true">
           {vehicles.map((v) => (
-            <span key={v.id} className={v.id === vehicle.id ? 'on' : ''} />
+            <span key={v.id} className={v.id === activeId ? 'on' : ''} />
           ))}
         </div>
       ) : null}

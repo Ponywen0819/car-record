@@ -20,6 +20,7 @@ describe('parseDecimal', () => {
     expect(parseDecimal('abc')).toBeNaN();
     expect(parseDecimal('1.2.3')).toBeNaN();
     expect(parseDecimal('-5')).toBeNaN();
+    expect(parseDecimal('9'.repeat(309))).toBeNaN();
   });
 });
 
@@ -39,10 +40,14 @@ describe('formatting', () => {
     expect(formatKm(52340)).toBe('52,340 km');
     expect(formatMoney(1234.4)).toBe('$1,234');
   });
-  it('formats numbers for inputs without grouping', () => {
+  it('formats numbers for inputs without grouping or scientific notation', () => {
     expect(formatInputNumber(52340)).toBe('52340');
     expect(formatInputNumber(undefined)).toBe('');
     expect(formatInputNumber(1.5)).toBe('1.5');
+    expect(formatInputNumber(1e-7)).toBe('0.0000001');
+    expect(parseDecimal(formatInputNumber(1e-7))).toBe(1e-7);
+    expect(formatInputNumber(1e21)).toBe('1000000000000000000000');
+    expect(parseDecimal(formatInputNumber(1e21))).toBe(1e21);
   });
   it('labels months', () => {
     expect(monthLabel('2026-11')).toBe('2026 年 11 月');

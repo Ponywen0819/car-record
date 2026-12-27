@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { createRequire } from 'node:module';
 import fs from 'node:fs';
-import { beforeAll, describe, expect, it } from 'vitest';
+import { beforeAll, describe, expect, it, vi } from 'vitest';
 import { prepareZXingModule as prepareWriter, writeBarcode } from 'zxing-wasm/full';
 import { decodeQrCodes, prepareQrReader } from '../qr';
 
@@ -72,5 +72,26 @@ describe('decodeQrCodes', () => {
     const width = 64;
     const height = 64;
     expect(await decodeQrCodes({ data: new Uint8ClampedArray(width * height * 4).fill(255), width, height })).toEqual([]);
+  });
+
+  it('recovers after a transient WASM fetch failure without needing a reload', async () => {
+    const validWasm = toArrayBuffer(fs.readFileSync(require.resolve('zxing-wasm/reader/zxing_reader.wasm')));
+    const blank = { data: new Uint8ClampedArray(16 * 16 * 4).fill(255), width: 16, height: 16 };
+    let online = false;
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockImplementation(async () => {
+      if (!online) throw new TypeError('Failed to fetch');
+      return new Response(validWasm, { status: 200, headers: { 'content-type': 'application/wasm' } });
+    });
+    try {
+      prepareQrReader(); // uses locateSelfHostedWasm -> triggers fetch
+      await expect(decodeQrCodes(blank)).rejects.toThrow();
+      online = true;
+      // Same overrides (no re-prepare): second scan must retry and succeed.
+      await expect(decodeQrCodes(blank)).resolves.toEqual([]);
+      expect(fetchSpy).toHaveBeenCalled();
+    } finally {
+      fetchSpy.mockRestore();
+      prepareQrReader({ wasmBinary: validWasm });
+    }
   });
 });

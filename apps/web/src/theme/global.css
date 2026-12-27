@@ -25,6 +25,16 @@ body {
   -webkit-tap-highlight-color: transparent;
 }
 
+/* Allow dragging the bottom-sheet header without browser vertical pan cancelling the pointer. */
+.ui-sheet [data-sheet-drag] {
+  touch-action: none;
+}
+
+/* FormLayout's .save-bar owns bottom safe-area padding inside sheets so it isn't doubled. */
+.ui-sheet .ui-sheet-body {
+  padding-bottom: 0;
+}
+
 /* iOS zooms the page when focusing inputs smaller than 16px. */
 input,
 textarea,
@@ -335,7 +345,8 @@ select {
   padding: 8px 16px calc(8px + var(--safe-bottom));
   transition: transform 120ms ease-out;
 }
-.save-bar.keyboard-open {
+.save-bar.keyboard-open,
+.ui-frame-tabs .save-bar {
   padding-bottom: 8px;
 }
 .form-warning {
@@ -434,6 +445,7 @@ select {
 
 .splash {
   display: flex;
+  flex-direction: column;
   align-items: center;
   justify-content: center;
   height: 100dvh;

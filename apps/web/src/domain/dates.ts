@@ -21,19 +21,35 @@ export function formatISODate(y: number, m: number, d: number): string {
   return `${pad4(y)}-${pad2(m)}-${pad2(d)}`;
 }
 
-/** Days since 1970-01-01 for a calendar date (no timezone involved). */
-function epochDay(date: string): number {
+/** Days since 1970-01-01 for a calendar date (no timezone involved, safe for years 0000–9999). */
+export function epochDay(date: string): number {
   const { y, m, d } = parseISODate(date);
-  return Math.round(Date.UTC(y, m - 1, d) / MS_PER_DAY);
+  const dt = new Date(0);
+  dt.setUTCFullYear(y, m - 1, d);
+  return Math.round(dt.getTime() / MS_PER_DAY);
 }
 
-function fromEpochDay(day: number): string {
+/** Epoch-day bounds for valid 4-digit positive ISO calendar years (0001-01-01 .. 9999-12-31). */
+export const MIN_ISO_EPOCH_DAY = epochDay('0001-01-01');
+export const MAX_ISO_EPOCH_DAY = epochDay('9999-12-31');
+
+export function fromEpochDay(day: number): string {
+  if (!Number.isFinite(day) || Math.abs(day) > 100_000_000) {
+    throw new RangeError(`Epoch day out of range: ${day}`);
+  }
   const dt = new Date(day * MS_PER_DAY);
   return formatISODate(dt.getUTCFullYear(), dt.getUTCMonth() + 1, dt.getUTCDate());
 }
 
+/** Normalize a YYYY-MM-DD string (including overflowed legacy dates like 2026-02-30) to a real calendar date. */
+export function normalizeISODate(date: string): string {
+  return fromEpochDay(epochDay(date));
+}
+
 export function daysInMonth(y: number, m: number): number {
-  return new Date(Date.UTC(y, m, 0)).getUTCDate();
+  const dt = new Date(0);
+  dt.setUTCFullYear(y, m, 0);
+  return dt.getUTCDate();
 }
 
 /** Local calendar date of `now` as YYYY-MM-DD. */
@@ -72,7 +88,9 @@ export function monthOf(date: string): string {
 /** First day ('YYYY-MM-01') of the month after `date`'s month. */
 export function startOfNextMonth(date: string): string {
   const { y, m } = parseISODate(date);
-  return m === 12 ? formatISODate(y + 1, 1, 1) : formatISODate(y, m + 1, 1);
+  const index = y * 12 + m;
+  const ny = Math.floor(index / 12);
+  return formatISODate(ny, index - ny * 12 + 1, 1);
 }
 
 /** The last n months ending with today's month, oldest first: ['2026-06', ..., '2026-11']. */

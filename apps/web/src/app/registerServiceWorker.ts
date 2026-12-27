@@ -14,29 +14,37 @@
 
 export const SW_UPDATE_EVENT = 'car-record:sw-update';
 
-/** Poll cadence/timeout while a found worker installs (no "ready" event exists). */
-const POLL_MS = 250;
-const POLL_TIMEOUT_MS = 30_000;
-
 let registration: ServiceWorkerRegistration | null = null;
 let confirmed = false;
-let pollTimer: ReturnType<typeof setInterval> | undefined;
+let activatedWhileOpen = false;
+let reloadFn: (() => void) | null = null;
+let removeVisibilityListener: (() => void) | null = null;
 
 /**
  * The user confirmed the pending update: tell the waiting worker to take control.
  * The controllerchange handler then reloads this page once.
+ * If another tab already activated the waiting worker while this tab stayed open,
+ * reload immediately so this tab doesn't stay stuck on stale JS.
  */
 export function confirmSwUpdate(): boolean {
   const waiting = registration?.waiting;
-  if (!waiting) return false;
-  confirmed = true;
-  waiting.postMessage({ type: 'SKIP_WAITING' });
-  return true;
+  if (waiting) {
+    confirmed = true;
+    waiting.postMessage({ type: 'SKIP_WAITING' });
+    return true;
+  }
+  if (activatedWhileOpen) {
+    confirmed = true;
+    activatedWhileOpen = false;
+    reloadFn?.();
+    return true;
+  }
+  return false;
 }
 
-/** True when a worker is waiting to take control — an update the user can confirm. */
+/** True when a worker is waiting to take control (or was activated by another tab). */
 export function hasWaitingUpdate(): boolean {
-  return registration?.waiting != null;
+  return registration?.waiting != null || activatedWhileOpen;
 }
 
 export async function registerServiceWorker(
@@ -46,13 +54,24 @@ export async function registerServiceWorker(
   const sw = nav.serviceWorker;
   if (!sw) return;
   confirmed = false; // a fresh registration means a fresh consent state
+  activatedWhileOpen = false;
+  reloadFn = reload;
+  removeVisibilityListener?.();
+  removeVisibilityListener = null;
+
+  const hadController = sw.controller != null;
   let reloading = false;
   sw.addEventListener('controllerchange', () => {
     // Only reload for an update the user confirmed here; never destroy a form silently.
     // `confirmed` is per-tab and starts false, so a first install (no update to
     // confirm) and an activation caused by another tab both leave it false → no reload.
-    if (reloading || !confirmed) return;
+    if (reloading) return;
+    if (!confirmed) {
+      if (hadController) activatedWhileOpen = true;
+      return;
+    }
     reloading = true;
+    activatedWhileOpen = false;
     reload();
   });
   try {
@@ -61,25 +80,24 @@ export async function registerServiceWorker(
     const announce = () => window.dispatchEvent(new Event(SW_UPDATE_EVENT));
     // An update may already be waiting from a previous session.
     if (reg.waiting) announce();
-    // Otherwise watch for a new worker and announce once its install finished.
+    // Watch installing workers via statechange (works on slow networks, never leaks timers).
     reg.addEventListener('updatefound', () => {
-      if (pollTimer !== undefined) clearInterval(pollTimer);
-      const started = Date.now();
-      pollTimer = setInterval(() => {
-        if (reg.waiting) {
-          clearInterval(pollTimer);
-          pollTimer = undefined;
+      const installing = reg.installing;
+      if (!installing) return;
+      const onState = () => {
+        if (installing.state === 'installed' && sw.controller) {
           announce();
-        } else if (Date.now() - started > POLL_TIMEOUT_MS) {
-          clearInterval(pollTimer);
-          pollTimer = undefined;
         }
-      }, POLL_MS);
+      };
+      if (installing.state === 'installed') onState();
+      else installing.addEventListener('statechange', onState);
     });
     // Check for updates when the app comes back to the foreground.
-    document.addEventListener('visibilitychange', () => {
+    const onVisibility = () => {
       if (document.visibilityState === 'visible') void reg.update?.().catch(() => {});
-    });
+    };
+    document.addEventListener('visibilitychange', onVisibility);
+    removeVisibilityListener = () => document.removeEventListener('visibilitychange', onVisibility);
   } catch (e) {
     console.warn('service worker registration failed', e);
   }

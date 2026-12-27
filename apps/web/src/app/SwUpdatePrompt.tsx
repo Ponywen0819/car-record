@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import { useToast } from '@ponywen0819/ui-kit';
 import { SW_UPDATE_EVENT, confirmSwUpdate, hasWaitingUpdate } from './registerServiceWorker';
 
@@ -12,8 +12,11 @@ import { SW_UPDATE_EVENT, confirmSwUpdate, hasWaitingUpdate } from './registerSe
  */
 export function SwUpdatePrompt() {
   const showToast = useToast();
+  const shown = useRef(false);
   useEffect(() => {
     const show = () => {
+      if (shown.current) return;
+      shown.current = true;
       showToast({
         message: '發現新版本，更新後頁面將重新載入',
         duration: 0,
@@ -21,6 +24,7 @@ export function SwUpdatePrompt() {
         action: {
           label: '立即更新',
           onClick: () => {
+            shown.current = false;
             confirmSwUpdate();
           },
         },

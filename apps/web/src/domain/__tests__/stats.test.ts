@@ -170,4 +170,13 @@ describe('monthlyDistance', () => {
     expect(res[0]!.km).toBeCloseTo(400);
     expect(res[1]!.km).toBeCloseTo(1400);
   });
+
+  it('handles calendar-invalid legacy ISO dates without negative km or crashing', () => {
+    const feb30 = monthlyDistance([r('2026-02-30', 10000), r('2026-03-10', 10800)], ['2026-02', '2026-03']);
+    expect(feb30[0]!.km).toBe(0);
+    expect(feb30[1]!.km).toBeCloseTo(800);
+
+    const month13 = monthlyDistance([r('2026-13-01', 10000), r('2027-01-15', 11000)], ['2027-01']);
+    expect(month13[0]!.km).toBeCloseTo(1000);
+  });
 });

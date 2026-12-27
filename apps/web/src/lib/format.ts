@@ -21,7 +21,8 @@ export function parseDecimal(input: string): number | undefined {
   if (isBlank(input)) return undefined;
   const s = normalize(input);
   if (!/^(\d+\.?\d*|\.\d+)$/.test(s)) return Number.NaN;
-  return Number(s);
+  const n = Number(s);
+  return Number.isFinite(n) ? n : Number.NaN;
 }
 
 export function formatNumber(n: number, digits = 0): string {
@@ -36,10 +37,22 @@ export function formatMoney(n: number): string {
   return `$${formatNumber(Math.round(n))}`;
 }
 
-/** Value for prefilling an input: no grouping, '' for undefined. */
+/** Value for prefilling an input: no grouping or scientific notation, '' for undefined. */
 export function formatInputNumber(n: number | undefined | null): string {
   if (n === undefined || n === null || !Number.isFinite(n)) return '';
-  return String(n);
+  const s = String(n);
+  if (!/[eE]/.test(s)) return s;
+  const neg = s.startsWith('-');
+  const [mantissa, expStr] = (neg ? s.slice(1) : s).toLowerCase().split('e');
+  const exp = Number(expStr);
+  const [intPart, fracPart = ''] = mantissa!.split('.');
+  const digits = intPart! + fracPart;
+  const point = intPart!.length + exp;
+  let plain: string;
+  if (point <= 0) plain = `0.${'0'.repeat(-point)}${digits}`;
+  else if (point >= digits.length) plain = `${digits}${'0'.repeat(point - digits.length)}`;
+  else plain = `${digits.slice(0, point)}.${digits.slice(point)}`;
+  return neg ? `-${plain}` : plain;
 }
 
 /** '2026-11' → '2026 年 11 月' (or '11月' when short). */

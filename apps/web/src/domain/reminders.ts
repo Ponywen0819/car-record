@@ -1,5 +1,15 @@
 import type { Deadline, MaintenanceRecord, ReminderRule, Vehicle } from '@car-record/shared';
-import { addDays, addMonths, compareISO, daysBetween } from './dates';
+import {
+  addDays,
+  addMonths,
+  compareISO,
+  daysBetween,
+  epochDay,
+  fromEpochDay,
+  MAX_ISO_EPOCH_DAY,
+  MIN_ISO_EPOCH_DAY,
+  parseISODate,
+} from './dates';
 import { alive } from './util';
 
 /** 'unknown' = no baseline (never done, no purchase data) → UI asks to log the last service. */
@@ -47,7 +57,7 @@ function lastMaintenanceFor(rule: ReminderRule, maintenance: MaintenanceRecord[]
 }
 
 /** Whether the rule's snooze is still active. With both fields set, it ends when either is reached. */
-function isSnoozed(rule: ReminderRule, currentOdometer: number | null, today: string): boolean {
+export function isReminderSnoozed(rule: ReminderRule, currentOdometer: number | null, today: string): boolean {
   const conditions: boolean[] = [];
   if (rule.snoozeUntilDate !== undefined) conditions.push(today < rule.snoozeUntilDate);
   if (rule.snoozeUntilOdometer !== undefined) {
@@ -83,7 +93,7 @@ export function computeReminderStatus(rule: ReminderRule, ctx: ReminderContext):
   const progresses: number[] = [];
   let overdue = false;
   let soon = false;
-  const candidates: string[] = [];
+  const candidates: { day: number; iso: string }[] = [];
 
   if (rule.everyKm !== undefined && status.lastOdometer !== undefined) {
     const everyKm = rule.everyKm;
@@ -94,7 +104,16 @@ export function computeReminderStatus(rule: ReminderRule, ctx: ReminderContext):
       progresses.push((currentOdometer - status.lastOdometer) / everyKm);
       if (remainingKm < 0) overdue = true;
       else if (remainingKm < everyKm * SOON_FRACTION) soon = true;
-      if (dailyKm !== null && dailyKm > 0) candidates.push(addDays(today, Math.ceil(remainingKm / dailyKm)));
+      if (dailyKm !== null && dailyKm > 0) {
+        const projectedDay = epochDay(today) + Math.ceil(remainingKm / dailyKm);
+        if (
+          Number.isFinite(projectedDay) &&
+          projectedDay >= MIN_ISO_EPOCH_DAY &&
+          projectedDay <= MAX_ISO_EPOCH_DAY
+        ) {
+          candidates.push({ day: projectedDay, iso: fromEpochDay(projectedDay) });
+        }
+      }
     }
   }
 
@@ -104,20 +123,25 @@ export function computeReminderStatus(rule: ReminderRule, ctx: ReminderContext):
     const remainingDays = daysBetween(today, dueDate);
     status.dueDate = dueDate;
     status.remainingDays = remainingDays;
-    candidates.push(dueDate);
+    const dueDay = epochDay(dueDate);
+    if (dueDay >= MIN_ISO_EPOCH_DAY && dueDay <= MAX_ISO_EPOCH_DAY) {
+      candidates.push({ day: dueDay, iso: dueDate });
+    }
     progresses.push(totalDays > 0 ? daysBetween(status.lastDate, today) / totalDays : 1);
     if (remainingDays < 0) overdue = true;
     else if (remainingDays < totalDays * SOON_FRACTION) soon = true;
   }
 
-  if (candidates.length > 0) status.estimatedDueDate = candidates.reduce((a, b) => (b < a ? b : a));
+  if (candidates.length > 0) {
+    status.estimatedDueDate = candidates.reduce((a, b) => (b.day < a.day ? b : a)).iso;
+  }
 
   if (progresses.length > 0) {
     status.progress = Math.max(0, ...progresses);
     status.level = overdue ? 'overdue' : soon ? 'soon' : 'ok';
   }
 
-  status.snoozed = isSnoozed(rule, currentOdometer, today);
+  status.snoozed = isReminderSnoozed(rule, currentOdometer, today);
   if (status.snoozed && (status.level === 'overdue' || status.level === 'soon')) status.level = 'ok';
   return status;
 }
@@ -193,10 +217,17 @@ export function computeAllDeadlines(deadlines: Deadline[], today: string): Deadl
 export function completeDeadline(deadline: Deadline, today: string): Deadline | null {
   if (deadline.deletedAt !== undefined || !deadline.repeatEveryMonths || deadline.repeatEveryMonths <= 0) return null;
   const step = deadline.repeatEveryMonths;
-  let n = 1;
-  let dueDate = addMonths(deadline.dueDate, step);
-  while (dueDate <= today) {
+  const { y: dueY, m: dueM } = parseISODate(deadline.dueDate);
+  const { y: todayY, m: todayM } = parseISODate(today);
+  const maxMonthIndex = 9999 * 12 + 11;
+  const baseIndex = dueY * 12 + (dueM - 1);
+  const monthDiff = todayY * 12 + (todayM - 1) - baseIndex;
+  let n = Math.max(1, Math.floor(monthDiff / step));
+  if (baseIndex + step * n > maxMonthIndex) return null;
+  let dueDate = addMonths(deadline.dueDate, step * n);
+  while (daysBetween(today, dueDate) <= 0) {
     n++;
+    if (baseIndex + step * n > maxMonthIndex) return null;
     dueDate = addMonths(deadline.dueDate, step * n);
   }
   return { ...deadline, dueDate };

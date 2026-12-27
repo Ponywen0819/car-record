@@ -62,9 +62,26 @@ describe('groupByMonth', () => {
 });
 
 describe('helpers', () => {
-  it('derives fuel cost from amount × unit price', () => {
+  it('derives fuel cost from amount × unit price and maintenance cost from per-item sums', () => {
     expect(recordCost('fuel', fuel[0]!)).toBe(1200);
     expect(recordCost('expenses', expenses[0]!)).toBe(200);
+    const itemized: MaintenanceRecord = {
+      id: 'm2',
+      vehicleId: 'v1',
+      date: '2026-11-18',
+      odometer: 51800,
+      kind: 'scheduled',
+      items: [
+        { itemKey: 'engine_oil', cost: 1200 },
+        { itemKey: 'oil_filter', cost: 300 },
+      ],
+      createdAt: 8,
+      updatedAt: 8,
+    };
+    expect(recordCost('maintenance', itemized)).toBe(1500);
+    const rows = toRecordRows({ fuel: [], maintenance: [itemized], expenses: [] }, 'maintenance', 'gasoline');
+    expect(rows[0]!.cost).toBe(1500);
+    expect(groupByMonth(rows)[0]!.total).toBe(1500);
   });
 });
 

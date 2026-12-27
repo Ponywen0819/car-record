@@ -56,8 +56,27 @@ describe('useLongPress', () => {
 
   it('treats the context menu (iOS callout / right click) as a long press', () => {
     const onLongPress = vi.fn();
-    render(<Button onLongPress={onLongPress} onClick={() => {}} />);
-    fireEvent.contextMenu(screen.getByRole('button'));
+    const onClick = vi.fn();
+    render(<Button onLongPress={onLongPress} onClick={onClick} />);
+    const btn = screen.getByRole('button');
+    fireEvent.contextMenu(btn);
     expect(onLongPress).toHaveBeenCalledTimes(1);
+    // Desktop right-click must not poison the next keyboard/click activation.
+    fireEvent.click(btn);
+    expect(onClick).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not swallow keyboard activation after focus is restored from a modal opened by long-press', () => {
+    const onLongPress = vi.fn();
+    const onClick = vi.fn();
+    render(<Button onLongPress={onLongPress} onClick={onClick} />);
+    const btn = screen.getByRole('button');
+    fireEvent.pointerDown(btn, { clientX: 10, clientY: 10 });
+    vi.advanceTimersByTime(500);
+    expect(onLongPress).toHaveBeenCalledTimes(1);
+    // Modal opens (suppresses pointerup/click) then closes and restores focus to btn.
+    fireEvent.focus(btn);
+    fireEvent.click(btn);
+    expect(onClick).toHaveBeenCalledTimes(1);
   });
 });

@@ -126,6 +126,19 @@ describe('value round-trips', () => {
     expect(body.results[0].error).toMatch(/NUL/);
     expect(body.results[1]).toEqual({ mutationId: good.mutationId, status: 'applied', rev: 1 });
   });
+
+  it('rejects a mutationId containing a NUL character without failing the batch, and accepts literal \\u0000 text', async () => {
+    const { app } = await makeApp();
+    const badId = { ...mutation('vehicles', vehicle()), mutationId: 'mut\u0000id' };
+    const literalEscape = mutation('vehicles', vehicle({ name: 'literal \\u0000 text' }));
+    const { res, body } = await push(app, [badId, literalEscape]);
+    expect(res.status).toBe(200);
+    expect(body.results[0]).toMatchObject({ mutationId: badId.mutationId, status: 'rejected' });
+    expect(body.results[0].error).toMatch(/NUL/);
+    expect(body.results[1]).toEqual({ mutationId: literalEscape.mutationId, status: 'applied', rev: 1 });
+    const pulled = await pull(app);
+    expect(pulled.body.changes[0].record.name).toBe('literal \\u0000 text');
+  });
 });
 
 describe('database outages', () => {

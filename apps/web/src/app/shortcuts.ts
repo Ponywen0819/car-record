@@ -6,6 +6,7 @@ export interface ShortcutKeyEvent {
   ctrlKey: boolean;
   metaKey: boolean;
   altKey: boolean;
+  repeat?: boolean;
   target: EventTarget | null;
 }
 
@@ -34,7 +35,8 @@ export function createShortcutHandler(opts: ShortcutOptions): (e: ShortcutKeyEve
   let prefixAt: number | null = null;
 
   return (e) => {
-    if (e.ctrlKey || e.metaKey || e.altKey || isEditable(e.target) || opts.isBlocked()) {
+    if (e.key === 'Shift' || e.key === 'CapsLock') return false;
+    if (e.repeat || e.ctrlKey || e.metaKey || e.altKey || isEditable(e.target) || opts.isBlocked()) {
       prefixAt = null;
       return false;
     }
