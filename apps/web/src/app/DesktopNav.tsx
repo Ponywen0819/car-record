@@ -9,7 +9,7 @@ import { createShortcutHandler } from './shortcuts';
 import { SyncChip } from '../components/SyncChip';
 
 /** Overlays that own the keyboard while open. */
-const OVERLAY_SELECTOR = '[aria-modal="true"]';
+const OVERLAY_SELECTOR = '[aria-modal="true"], [role="menu"]';
 
 /** Side navigation wired to the router, vehicle selection, form sheet and sync engine. */
 export function DesktopNav() {

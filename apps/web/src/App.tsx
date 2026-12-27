@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { BrowserRouter, NavLink, Redirect, Route } from 'react-router-dom';
 import { AppFrame, Icon, OverlayProvider, Spinner, TabBar } from '@ponywen0819/ui-kit';
 import { ServicesProvider, type Services } from './app/services';
@@ -89,16 +89,32 @@ function Shell() {
   );
 }
 
+function ConsumeOnce(props: { active: boolean; onConsume: () => void }) {
+  const { active, onConsume } = props;
+  useEffect(() => {
+    if (active) onConsume();
+  }, [active, onConsume]);
+  return null;
+}
+
 function Main(props: { initialAdd: AddKind | null }) {
   const { current } = useVehicleSelection();
+  const [initialAdd, setInitialAdd] = useState<AddKind | null>(props.initialAdd);
+  const consumeInitialAdd = useCallback(() => setInitialAdd(null), []);
+
+  useEffect(() => {
+    if (!current) updateAppBadge(0);
+  }, [current]);
+
   // No local vehicle yet: the first-run gate waits for the first sync, or offers a
   // way out, instead of inviting a possibly-duplicate vehicle right away.
   if (!current) return <FirstRunGate />;
   return (
     <VehicleStateProvider vehicleId={current.id} loading={<Splash />}>
       <AppBadge />
+      <ConsumeOnce active={initialAdd !== null} onConsume={consumeInitialAdd} />
       <BrowserRouter>
-        <FormSheetProvider initialRequest={props.initialAdd ? { kind: props.initialAdd } : null}>
+        <FormSheetProvider initialRequest={initialAdd ? { kind: initialAdd } : null}>
           <Shell />
         </FormSheetProvider>
       </BrowserRouter>

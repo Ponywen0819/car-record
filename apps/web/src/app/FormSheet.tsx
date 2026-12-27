@@ -32,18 +32,33 @@ export function FormSheetProvider(props: { children: ReactNode; initialRequest?:
   // A deep-link request opens on first render, so read the width directly here.
   const [expanded, setExpanded] = useState(() => sheetPresentation(isDesktopNow()).startExpanded);
   const dirty = useRef(false);
+  const visibleRef = useRef(visible);
+  visibleRef.current = visible;
   const desktop = useIsDesktop();
   const guard = useDiscardGuard(desktop);
   const startExpanded = useRef(sheetPresentation(desktop).startExpanded);
   startExpanded.current = sheetPresentation(desktop).startExpanded;
 
-  const open = useCallback((r: FormRequest) => {
+  const openNow = useCallback((r: FormRequest) => {
     dirty.current = false;
     setExpanded(startExpanded.current);
     setOpenCount((n) => n + 1);
     setRequest(r);
     setVisible(true);
   }, []);
+
+  const open = useCallback(
+    (r: FormRequest) => {
+      if (visibleRef.current && dirty.current) {
+        void guard(true).then((ok) => {
+          if (ok) openNow(r);
+        });
+        return;
+      }
+      openNow(r);
+    },
+    [guard, openNow],
+  );
 
   const closeNow = useCallback(() => {
     dirty.current = false;

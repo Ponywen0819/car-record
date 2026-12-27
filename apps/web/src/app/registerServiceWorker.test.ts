@@ -6,13 +6,21 @@ import {
   SW_UPDATE_EVENT,
 } from './registerServiceWorker';
 
-interface FakeWorker {
+interface FakeWorker extends EventTarget {
+  state: ServiceWorkerState;
   postMessage: ReturnType<typeof vi.fn>;
 }
 
 interface FakeContainer extends EventTarget {
   controller: object | null;
   register: ReturnType<typeof vi.fn>;
+}
+
+function makeWorker(state: ServiceWorkerState = 'installing'): FakeWorker {
+  const target = new EventTarget() as FakeWorker;
+  target.state = state;
+  target.postMessage = vi.fn();
+  return target;
 }
 
 function fakeSw(opts: { hasController: boolean; waiting?: boolean }) {
@@ -23,7 +31,8 @@ function fakeSw(opts: { hasController: boolean; waiting?: boolean }) {
     addEventListener: vi.fn((type: string, cb: (e: Event) => void) => {
       (listeners[type] ??= []).push(cb);
     }),
-    waiting: (opts.waiting ? { postMessage: vi.fn() } : null) as FakeWorker | null,
+    installing: null as FakeWorker | null,
+    waiting: (opts.waiting ? makeWorker('installed') : null) as FakeWorker | null,
   };
   Object.assign(container, {
     controller: opts.hasController ? {} : null,
@@ -114,7 +123,7 @@ describe('registerServiceWorker', () => {
     }
   });
 
-  it('announces an update found while the page is open (once the worker is ready)', async () => {
+  it('announces an update found while the page is open via installing.statechange (even after >30s)', async () => {
     vi.useFakeTimers();
     const { container, reg, listeners } = fakeSw({ hasController: true });
     const seen = vi.fn();
@@ -122,35 +131,57 @@ describe('registerServiceWorker', () => {
     try {
       await registerServiceWorker({ serviceWorker: container } as unknown as Navigator, () => {});
       expect(seen).not.toHaveBeenCalled();
-      // A new worker is found and starts installing.
+      const worker = makeWorker('installing');
+      reg.installing = worker;
       listeners['updatefound']![0]!(new Event('updatefound'));
-      await vi.advanceTimersByTimeAsync(250);
-      expect(seen).not.toHaveBeenCalled(); // still installing
-      reg.waiting = { postMessage: vi.fn() }; // install finished
-      await vi.advanceTimersByTimeAsync(250);
-      expect(seen).toHaveBeenCalledTimes(1);
-      // Polling stops once announced.
-      await vi.advanceTimersByTimeAsync(1_000);
+      await vi.advanceTimersByTimeAsync(60_000);
+      expect(seen).not.toHaveBeenCalled(); // still installing, even past 30s
+      worker.state = 'installed';
+      reg.waiting = worker;
+      worker.dispatchEvent(new Event('statechange'));
       expect(seen).toHaveBeenCalledTimes(1);
     } finally {
       window.removeEventListener(SW_UPDATE_EVENT, seen);
     }
   });
 
-  it('stops polling after the timeout so a failed install cannot leak a timer', async () => {
-    vi.useFakeTimers();
-    const { container, reg, listeners } = fakeSw({ hasController: true });
+  it('does not announce on first install (no existing controller) or failed install (redundant)', async () => {
+    const { container, reg, listeners } = fakeSw({ hasController: false });
     const seen = vi.fn();
     window.addEventListener(SW_UPDATE_EVENT, seen);
     try {
       await registerServiceWorker({ serviceWorker: container } as unknown as Navigator, () => {});
+      const first = makeWorker('installing');
+      reg.installing = first;
       listeners['updatefound']![0]!(new Event('updatefound'));
-      await vi.advanceTimersByTimeAsync(31_000);
-      reg.waiting = { postMessage: vi.fn() };
-      await vi.advanceTimersByTimeAsync(5_000);
+      first.state = 'installed';
+      first.dispatchEvent(new Event('statechange'));
+      expect(seen).not.toHaveBeenCalled();
+
+      // Failed install with controller
+      container.controller = {};
+      const failed = makeWorker('installing');
+      reg.installing = failed;
+      listeners['updatefound']![0]!(new Event('updatefound'));
+      failed.state = 'redundant';
+      failed.dispatchEvent(new Event('statechange'));
       expect(seen).not.toHaveBeenCalled();
     } finally {
       window.removeEventListener(SW_UPDATE_EVENT, seen);
     }
+  });
+
+  it('allows confirming reload even after another tab already activated the waiting worker', async () => {
+    const { container, reg } = fakeSw({ hasController: true, waiting: true });
+    const reload = vi.fn();
+    await registerServiceWorker({ serviceWorker: container } as unknown as Navigator, reload);
+    // Another tab confirms SKIP_WAITING: reg.waiting clears and controllerchange fires here.
+    reg.waiting = null;
+    container.dispatchEvent(new Event('controllerchange'));
+    expect(reload).not.toHaveBeenCalled(); // did not interrupt this tab
+    expect(hasWaitingUpdate()).toBe(true);
+    // User later clicks 立即更新 in this tab -> reloads cleanly.
+    expect(confirmSwUpdate()).toBe(true);
+    expect(reload).toHaveBeenCalledTimes(1);
   });
 });

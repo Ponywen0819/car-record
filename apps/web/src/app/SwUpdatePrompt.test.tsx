@@ -54,4 +54,11 @@ describe('SwUpdatePrompt', () => {
     expect(screen.queryByRole('status')).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: '立即更新' })).not.toBeInTheDocument();
   });
+
+  it('does not stack duplicate toasts when SW_UPDATE_EVENT fires repeatedly', () => {
+    setup();
+    announce();
+    announce();
+    expect(screen.getAllByRole('button', { name: '立即更新' })).toHaveLength(1);
+  });
 });
