@@ -12,7 +12,7 @@ export const manifest: Partial<ManifestOptions> = {
   start_url: '/',
   scope: '/',
   display: 'standalone',
-  background_color: '#ffffff',
+  background_color: '#f5f5f3',
   theme_color: '#1f6feb',
   // Launching again (e.g. from a shortcut) reuses the open window instead of opening another.
   launch_handler: { client_mode: ['navigate-existing', 'auto'] },
