@@ -79,6 +79,12 @@ select {
   text-align: start;
 }
 
+/* ui-kit's info banner is light-only; follow the theme instead. */
+.ui-banner.sw-update-banner {
+  background: var(--primary-soft);
+  color: var(--primary);
+}
+
 .sw-update-banner-active {
   padding-block: var(--safe-top) 0;
 }
