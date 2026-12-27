@@ -1,3 +1,4 @@
+import { constants } from 'node:fs';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import type { Context } from 'hono';
@@ -41,21 +42,40 @@ export function cacheControlFor(rel: string): string {
 async function fileResponse(c: Context, root: string, rel: string): Promise<Response | null> {
   const abs = path.resolve(root, rel);
   if (abs !== root && !abs.startsWith(root + path.sep)) return null;
-  let data: Buffer;
   try {
-    const stat = await fs.stat(abs);
-    if (!stat.isFile()) return null;
-    data = await fs.readFile(abs);
+    // Read metadata and bytes from the same file even if a deployment replaces the path.
+    const file = await fs.open(abs, constants.O_RDONLY | constants.O_NONBLOCK);
+    try {
+      const stat = await file.stat({ bigint: true });
+      if (!stat.isFile()) return null;
+
+      // A metadata-based validator shared by the plain and compressed representations.
+      const version = [stat.ino, stat.size, stat.mtimeNs, stat.ctimeNs].map((part) => part.toString(16)).join('-');
+      const tag = `"${version}"`;
+      const relPosix = path.relative(root, abs).split(path.sep).join('/');
+      const headers = {
+        'ETag': `W/${tag}`,
+        'Cache-Control': cacheControlFor(relPosix),
+        'Vary': 'Accept-Encoding',
+        'X-Content-Type-Options': 'nosniff',
+      };
+      const ifNoneMatch = c.req.header('If-None-Match');
+      if (ifNoneMatch?.trim() === '*' || ifNoneMatch?.match(/"[^"]*"/g)?.includes(tag)) {
+        return c.body(null, 304, headers);
+      }
+
+      const data = await file.readFile();
+      return c.body(new Uint8Array(data), 200, {
+        ...headers,
+        'Content-Type': MIME[path.extname(abs).toLowerCase()] ?? 'application/octet-stream',
+        'Content-Length': String(data.byteLength),
+      });
+    } finally {
+      await file.close();
+    }
   } catch {
     return null;
   }
-  const relPosix = path.relative(root, abs).split(path.sep).join('/');
-  const type = MIME[path.extname(abs).toLowerCase()] ?? 'application/octet-stream';
-  return c.body(new Uint8Array(data), 200, {
-    'Content-Type': type,
-    'Content-Length': String(data.byteLength),
-    'Cache-Control': cacheControlFor(relPosix),
-  });
 }
 
 /**

@@ -60,6 +60,46 @@ select {
 
 /* ---------- layout ---------- */
 
+.app-layout {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  height: 100dvh;
+}
+
+.app-viewport > :is(.ui-frame, .page-onboarding, .splash) {
+  height: 100%;
+}
+
+.sw-update-banner {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding-block: 0;
+  text-align: start;
+}
+
+.sw-update-banner-active {
+  padding-block: var(--safe-top) 0;
+}
+
+.sw-update-banner-active + .app-viewport {
+  /* The banner already clears the top safe area for the app below it. */
+  --safe-top: 0px;
+}
+
+.sw-update-banner button {
+  flex-shrink: 0;
+  min-height: 44px;
+  margin: 0;
+  padding-inline: 8px;
+}
+
+.sw-update-banner button:disabled {
+  cursor: default;
+  text-decoration: none;
+}
+
 .tab-slot {
   height: 100%;
 }
