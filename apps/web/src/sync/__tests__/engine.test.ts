@@ -5,6 +5,7 @@ import { importRecords, saveRecord, softDelete } from '../../db/repository';
 import { fuelDraft, vehicleDraft } from '../../db/__tests__/fixtures';
 import { backoffDelay, createSyncEngine } from '../engine';
 import { makeHarness, recorder, type Harness } from './helpers';
+import { createFakeServer } from './fakeServer';
 
 const harnesses: Harness[] = [];
 function setup(...args: Parameters<typeof makeHarness>): Harness {
@@ -577,5 +578,26 @@ describe('backoffDelay', () => {
     expect(backoffDelay(10)).toBe(300_000);
     expect(backoffDelay(100)).toBe(300_000);
     expect(backoffDelay(0)).toBe(0);
+  });
+});
+
+describe('unreachable behind an auth proxy', () => {
+  it('a redirect (expired Cloudflare Access session) → login-required, not offline', async () => {
+    const redirected = { type: 'opaqueredirect', status: 0, ok: false } as Response;
+    let init: RequestInit | undefined;
+    const h = makeHarness({ fetch: async (_url, i) => ((init = i), redirected) });
+    await saveRecord(h.db, 'vehicles', vehicleDraft(), 1);
+    expect(await h.engine.syncNow()).toMatchObject({ state: 'error', lastError: 'login-required', pending: 1 });
+    expect(init?.redirect).toBe('manual');
+    await h.dispose();
+  });
+
+  it('every request has a timeout, so a hung connection cannot block sync forever', async () => {
+    const signals: unknown[] = [];
+    const server = createFakeServer();
+    const h = makeHarness({ server, fetch: (url, i) => (signals.push(i?.signal), server.fetch(url, i)) });
+    await h.engine.syncNow();
+    expect(signals.every((s) => s instanceof AbortSignal)).toBe(true);
+    await h.dispose();
   });
 });

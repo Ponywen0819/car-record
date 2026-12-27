@@ -40,7 +40,7 @@ export interface ServerApp {
 export const PUSH_MAX_BYTES = 10 * 1024 * 1024;
 const NON_NEG_INT_RE = /^\d+$/;
 
-const jsonError = (c: Context, status: 400 | 401 | 404 | 413 | 500 | 503, error: string) =>
+const jsonError = (c: Context, status: 400 | 401 | 404 | 413 | 415 | 500 | 503, error: string) =>
   c.json({ error }, status);
 
 function tokensEqual(a: string, b: string): boolean {
@@ -62,13 +62,14 @@ function parseNonNegInt(raw: string | undefined, fallback: number): number | nul
   return Number.isSafeInteger(n) ? n : null;
 }
 
-/** True when any string inside a parsed value contains a literal NUL byte (U+0000). */
-function hasNulChar(v: unknown): boolean {
-  if (typeof v === 'string') return v.includes('\0');
-  if (Array.isArray(v)) return v.some(hasNulChar);
+/** True when any string inside a parsed value is something Postgres cannot store: U+0000 or a lone surrogate. */
+function hasBadString(v: unknown): boolean {
+  const bad = (s: string) => s.includes('\0') || /\p{Surrogate}/u.test(s);
+  if (typeof v === 'string') return bad(v);
+  if (Array.isArray(v)) return v.some(hasBadString);
   if (v !== null && typeof v === 'object') {
     for (const [k, val] of Object.entries(v)) {
-      if (k.includes('\0') || hasNulChar(val)) return true;
+      if (bad(k) || hasBadString(val)) return true;
     }
   }
   return false;
@@ -107,6 +108,10 @@ export async function createApp(opts: CreateAppOptions): Promise<ServerApp> {
     '/api/sync/push',
     bodyLimit({ maxSize: PUSH_MAX_BYTES, onError: (c) => jsonError(c, 413, 'Request body too large') }),
     async (c) => {
+      // Cross-site forms can't send this type without a CORS preflight, which we never grant.
+      if (!c.req.header('Content-Type')?.startsWith('application/json')) {
+        return jsonError(c, 415, 'Content-Type must be application/json');
+      }
       let body: unknown;
       try {
         body = await c.req.json();
@@ -126,9 +131,9 @@ export async function createApp(opts: CreateAppOptions): Promise<ServerApp> {
       const validIdx: number[] = [];
       raw.forEach((item, i) => {
         const parsed = mutationSchema.safeParse(item);
-        if (parsed.success && hasNulChar(parsed.data)) {
-          // Postgres TEXT/JSONB cannot store U+0000; reject this one instead of failing the whole batch.
-          results[i] = { mutationId: parsed.data.mutationId, status: 'rejected', error: 'NUL characters are not allowed' };
+        if (parsed.success && hasBadString(parsed.data)) {
+          // Reject this one instead of letting Postgres fail (and endlessly retry) the whole batch.
+          results[i] = { mutationId: parsed.data.mutationId, status: 'rejected', error: 'NUL characters and unpaired surrogates are not allowed' };
         } else if (parsed.success) {
           valid.push(parsed.data as Mutation);
           validIdx.push(i);
@@ -156,7 +161,7 @@ export async function createApp(opts: CreateAppOptions): Promise<ServerApp> {
     if (since === null) return jsonError(c, 400, 'since must be a non-negative integer');
     const limit = parseNonNegInt(c.req.query('limit'), PULL_DEFAULT_LIMIT);
     if (limit === null || limit < 1) return jsonError(c, 400, 'limit must be a positive integer');
-    const page = await store.pull(since, Math.min(limit, PULL_MAX_LIMIT));
+    const page = await store.pull(since, Math.min(limit, PULL_MAX_LIMIT), c.req.query('at'));
     return c.json(page satisfies PullResponse);
   });
 
