@@ -18,8 +18,8 @@ function levelTone(level: string): ProgressTone {
   return 'neutral';
 }
 
-function snoozeText(s: ReminderStatus): string {
-  const by = snoozeAmount(s.rule);
+function snoozeText(s: ReminderStatus, currentOdometer: number | null): string {
+  const by = snoozeAmount(s.rule, currentOdometer);
   return [by.km ? `+${by.km} km` : '', by.days ? `+${by.days} 天` : ''].filter(Boolean).join(' / ');
 }
 
@@ -50,7 +50,7 @@ export function ReminderItem(props: { status: ReminderStatus }) {
       subHeader: reminderSummary(s),
       buttons: [
         { text: s.level === 'unknown' ? '登錄上次保養' : '完成並記錄保養', handler: done },
-        { text: `延後提醒（${snoozeText(s)}）`, handler: snooze },
+        { text: `延後提醒（${snoozeText(s, state.estimate?.value ?? null)}）`, handler: snooze },
         { text: '編輯提醒規則', handler: () => sheet.open({ kind: 'reminderRule', record: s.rule }) },
         { text: '取消', role: 'cancel' },
       ],

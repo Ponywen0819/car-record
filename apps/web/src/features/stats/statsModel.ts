@@ -46,9 +46,11 @@ export function buildStats(data: VehicleData, today: string, period: StatsPeriod
     fuel: data.fuel,
     maintenance: data.maintenance,
     expenses: data.expenses,
-  });
+  }).filter((r) => r.date <= today);
   const economy = computeFuelEconomy(data.fuel).filter((p) => p.date >= range.from && p.date <= range.to);
-  const costs = collectCosts({ fuel: data.fuel, maintenance: data.maintenance, expenses: data.expenses });
+  const costs = collectCosts({ fuel: data.fuel, maintenance: data.maintenance, expenses: data.expenses }).filter(
+    (c) => c.date <= today,
+  );
   const categories = costByCategory(costs, range).map((c) => ({
     ...c,
     label: categoryLabel(c.category, data.vehicle.fuelType),

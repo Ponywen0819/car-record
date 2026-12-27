@@ -10,6 +10,7 @@ import { saveRecord, type Draft } from '../../db/repository';
 import { syncChipInfo } from '../../components/SyncChip';
 import { ApiTokenField } from '../../components/ApiTokenField';
 import { useLongPress } from '../../hooks/useLongPress';
+import { isReminderSnoozed } from '../../domain';
 import { formatNumber } from '../../lib/format';
 import { errorMessage, toDraft } from '../forms/formKit';
 import { deleteWithUndo } from '../dashboard/undoableActions';
@@ -97,8 +98,8 @@ function ruleInterval(r: ReminderRule): string {
     .join('／');
 }
 
-function RuleRow(props: { rule: ReminderRule }) {
-  const { rule } = props;
+function RuleRow(props: { rule: ReminderRule; snoozed: boolean }) {
+  const { rule, snoozed } = props;
   const { db } = useServices();
   const sheet = useFormSheet();
   const notify = useNotify();
@@ -113,7 +114,7 @@ function RuleRow(props: { rule: ReminderRule }) {
     <SwipeRow end={{ label: '刪除', tone: 'danger', onTrigger: remove, fullSwipe: true }}>
       <ListItem
         title={rule.label}
-        subtitle={`${ruleInterval(rule)}${rule.snoozeUntilDate || rule.snoozeUntilOdometer ? ' · 已延後' : ''}`}
+        subtitle={`${ruleInterval(rule)}${snoozed ? ' · 已延後' : ''}`}
         detail
         onClick={() => sheet.open({ kind: 'reminderRule', record: rule })}
         trailing={
@@ -190,8 +191,10 @@ function SyncSection() {
 }
 
 export function SettingsPage() {
-  const { vehicle, data } = useVehicleContext();
-  const { vehicles } = useVehicleSelection();
+  const { vehicle, data, state, today } = useVehicleContext();
+  const { vehicles, current } = useVehicleSelection();
+  const activeId = current?.id ?? vehicle.id;
+  const currentOdometer = state.estimate?.value ?? null;
   const sheet = useFormSheet();
   const exporters = useExporters();
   const presentSheet = useActionSheet();
@@ -219,7 +222,7 @@ export function SettingsPage() {
         </div>
         <ul className="ui-list ui-list-inset">
           {vehicles.map((v) => (
-            <VehicleRow key={v.id} vehicle={v} current={v.id === vehicle.id} />
+            <VehicleRow key={v.id} vehicle={v} current={v.id === activeId} />
           ))}
         </ul>
 
@@ -232,7 +235,7 @@ export function SettingsPage() {
         {data.reminderRules.length > 0 ? (
           <ul className="ui-list ui-list-inset">
             {data.reminderRules.map((r) => (
-              <RuleRow key={r.id} rule={r} />
+              <RuleRow key={r.id} rule={r} snoozed={isReminderSnoozed(r, currentOdometer, today)} />
             ))}
           </ul>
         ) : (

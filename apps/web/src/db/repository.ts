@@ -207,3 +207,67 @@ export async function importRecords(
   notifyWrite();
   return items.length;
 }
+
+/**
+ * Create a vehicle and its initial reminder rules atomically in one transaction and one
+ * write notification, so onboarding never observes a vehicle without its default rules
+ * and a failed write rolls back the vehicle cleanly.
+ */
+export async function saveVehicleWithRules(
+  db: CarDB,
+  vehicleDraft: Draft<'vehicles'>,
+  buildRules: (vehicle: TableRecordMap['vehicles']) => Draft<'reminderRules'>[],
+  now: number = Date.now(),
+): Promise<TableRecordMap['vehicles']> {
+  const vehicle = validate('vehicles', {
+    ...vehicleDraft,
+    id: vehicleDraft.id ?? uuidv7(now),
+    createdAt: vehicleDraft.createdAt ?? now,
+    updatedAt: now,
+  });
+  const rules = buildRules(vehicle).map((r) =>
+    validate('reminderRules', {
+      ...r,
+      id: r.id ?? uuidv7(now),
+      createdAt: r.createdAt ?? now,
+      updatedAt: now,
+    }),
+  );
+  const stored = await db.transaction('rw', [db.vehicles, db.reminderRules, db.outbox], async () => {
+    const saved = await writeInTx(db, 'vehicles', vehicle, now);
+    for (const rule of rules) {
+      await writeInTx(db, 'reminderRules', rule, now);
+    }
+    return saved;
+  });
+  notifyWrite();
+  return stored;
+}
+
+const INVOICE_TABLES = ['fuel', 'maintenance', 'expenses'] as const;
+export type InvoiceTable = (typeof INVOICE_TABLES)[number];
+
+/**
+ * Find any active (non-deleted) fuel, maintenance, or expense record belonging to an active
+ * vehicle that already uses `invoiceNumber` (excluding `excludeId` when editing).
+ */
+export async function findInvoiceDuplicate(
+  db: CarDB,
+  invoiceNumber: string,
+  excludeId?: string,
+): Promise<{ table: InvoiceTable; record: TableRecordMap[InvoiceTable] } | undefined> {
+  if (!invoiceNumber) return undefined;
+  const activeVehicles = await listActive(db, 'vehicles');
+  const activeVehicleIds = new Set(activeVehicles.map((v) => v.id));
+  for (const table of INVOICE_TABLES) {
+    const rows = await listActive(db, table);
+    const match = rows.find(
+      (r) =>
+        r.id !== excludeId &&
+        r.invoiceNumber === invoiceNumber &&
+        activeVehicleIds.has(r.vehicleId),
+    );
+    if (match) return { table, record: match };
+  }
+  return undefined;
+}

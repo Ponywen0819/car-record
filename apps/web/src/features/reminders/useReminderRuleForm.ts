@@ -1,5 +1,6 @@
 import { useCallback, useMemo, useState } from 'react';
 import { MAINTENANCE_ITEMS, maintenanceItemLabel, maintenanceItemsFor, type ReminderRule, type Vehicle } from '@car-record/shared';
+import { isReminderSnoozed } from '../../domain';
 import { saveRecord, type Draft } from '../../db/repository';
 import type { CarDB } from '../../db/db';
 import { compact, formatInputNumber, isBlank } from '../../lib/format';
@@ -19,6 +20,8 @@ export interface UseReminderRuleFormOptions {
   record?: ReminderRule;
   /** itemKeys that already have a rule (to suggest a new one). */
   existingKeys: string[];
+  today?: string;
+  currentOdometer?: number | null;
   now?: () => number;
 }
 
@@ -55,17 +58,28 @@ export function useReminderRuleForm(o: UseReminderRuleFormOptions) {
   const [snoozeCleared, setSnoozeCleared] = useState(false);
   const { saving, run } = useSaving();
 
-  const itemOptions = useMemo(
-    () => maintenanceItemsFor(o.vehicle.fuelType).map((i) => ({ value: i.key, label: i.label })),
-    [o.vehicle.fuelType],
-  );
+  const itemOptions = useMemo(() => {
+    const base = maintenanceItemsFor(o.vehicle.fuelType).map((i) => ({ value: i.key, label: i.label }));
+    if (values.itemKey && !base.some((b) => b.value === values.itemKey)) {
+      return [...base, { value: values.itemKey, label: maintenanceItemLabel(values.itemKey) }];
+    }
+    return base;
+  }, [o.vehicle.fuelType, values.itemKey]);
 
   const setField = useCallback(
     <K extends keyof ReminderRuleFormValues>(key: K, value: ReminderRuleFormValues[K]) => {
       if (key === 'label') setLabelEdited(true);
       form.setField(key, value);
+      if (key === 'everyMonths') {
+        setErrors((prev) => {
+          if (prev.everyKm !== '里程或月數至少填一個') return prev;
+          const next = { ...prev };
+          delete next.everyKm;
+          return next;
+        });
+      }
     },
-    [form],
+    [form, setErrors],
   );
 
   const selectItem = useCallback(
@@ -77,8 +91,17 @@ export function useReminderRuleForm(o: UseReminderRuleFormOptions) {
         ...(labelEdited ? {} : { label: d.label }),
         ...(o.record ? {} : { everyKm: d.everyKm, everyMonths: d.everyMonths }),
       }));
+      setErrors((prev) => {
+        const next = { ...prev };
+        if (!labelEdited) delete next.label;
+        if (!o.record) {
+          delete next.everyKm;
+          delete next.everyMonths;
+        }
+        return next;
+      });
     },
-    [setValues, labelEdited, o.record],
+    [setValues, setErrors, labelEdited, o.record],
   );
 
   const submit = useCallback(async (): Promise<SubmitResult<ReminderRule>> => {
@@ -116,7 +139,11 @@ export function useReminderRuleForm(o: UseReminderRuleFormOptions) {
   }, [values, setErrors, o, snoozeCleared, run]);
 
   const snoozed =
-    !snoozeCleared && (o.record?.snoozeUntilDate !== undefined || o.record?.snoozeUntilOdometer !== undefined);
+    !snoozeCleared &&
+    o.record !== undefined &&
+    (o.today !== undefined
+      ? isReminderSnoozed(o.record, o.currentOdometer ?? null, o.today)
+      : o.record.snoozeUntilDate !== undefined || o.record.snoozeUntilOdometer !== undefined);
 
   return {
     values,

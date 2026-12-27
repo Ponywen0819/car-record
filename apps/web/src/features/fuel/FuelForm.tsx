@@ -5,6 +5,7 @@ import { useVehicleContext } from '../../app/vehicleContext';
 import { ChipSelect } from '@ponywen0819/ui-kit';
 import { FormLayout, MoreFieldsButton, SwitchRow } from '../../components/FormLayout';
 import { NumberInput, TextArea, TextInput } from '../../components/NumberInput';
+import { findInvoiceDuplicate } from '../../db/repository';
 import { formatKm } from '../../lib/format';
 import { ReceiptScanButton } from '../forms/ReceiptScanButton';
 import { useFormChrome } from '../forms/useFormChrome';
@@ -38,6 +39,10 @@ export function FuelForm(props: FormProps<Extract<FormProps['request'], { kind: 
   const onScan = async (file: File) => {
     const res = await scanFuelReceipt(file);
     if (!res.ok) return { ok: false as const, message: res.message };
+    const dup = await findInvoiceDuplicate(db, res.fill.invoiceNumber, props.request.record?.id);
+    if (dup) {
+      return { ok: false as const, message: `這張發票已在 ${dup.record.date} 記錄過` };
+    }
     const applied = form.applyInvoice(res.fill);
     if (!applied.ok) {
       return { ok: false as const, message: `這張發票已在 ${applied.duplicateOf.date} 記錄過` };

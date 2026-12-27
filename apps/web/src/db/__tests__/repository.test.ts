@@ -2,12 +2,14 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ZodError } from 'zod';
 import type { CarDB } from '../db';
 import {
+  findInvoiceDuplicate,
   getRecord,
   importRecords,
   listActive,
   localWrites,
   restoreRecord,
   saveRecord,
+  saveVehicleWithRules,
   softDelete,
 } from '../repository';
 import {
@@ -339,5 +341,81 @@ describe('outbox replacement edge cases', () => {
     const outbox = await db.outbox.orderBy('seq').toArray();
     expect(outbox).toHaveLength(1);
     expect((outbox[0]!.record as { name: string }).name).toBe('Last');
+  });
+});
+
+describe('saveVehicleWithRules', () => {
+  it('writes vehicle and default reminder rules atomically with one write event', async () => {
+    const listener = vi.fn();
+    localWrites.addEventListener('write', listener);
+    try {
+      const saved = await saveVehicleWithRules(
+        db,
+        vehicleDraft({ name: 'Atomic Car' }),
+        (v) => [reminderDraft(v.id, { itemKey: 'engine_oil' }), reminderDraft(v.id, { itemKey: 'battery' })],
+        5_000,
+      );
+      expect(await db.vehicles.get(saved.id)).toMatchObject({ name: 'Atomic Car' });
+      expect(await db.reminderRules.where('vehicleId').equals(saved.id).count()).toBe(2);
+      expect(await db.outbox.count()).toBe(3);
+      expect(listener).toHaveBeenCalledTimes(1);
+    } finally {
+      localWrites.removeEventListener('write', listener);
+    }
+  });
+
+  it('rolls back the vehicle if writing a rule fails', async () => {
+    const origAdd = db.outbox.add.bind(db.outbox);
+    const spy = vi
+      .spyOn(db.outbox, 'add')
+      .mockImplementationOnce((...args) => origAdd(...args))
+      .mockRejectedValueOnce(new Error('quota'));
+    await expect(
+      saveVehicleWithRules(
+        db,
+        vehicleDraft({ name: 'Rollback Car' }),
+        (v) => [reminderDraft(v.id, { itemKey: 'engine_oil' })],
+        5_000,
+      ),
+    ).rejects.toThrow('quota');
+    spy.mockRestore();
+    expect(await db.vehicles.count()).toBe(0);
+    expect(await db.reminderRules.count()).toBe(0);
+    expect(await db.outbox.count()).toBe(0);
+  });
+});
+
+describe('findInvoiceDuplicate', () => {
+  it('detects duplicates across vehicles and across fuel/maintenance/expenses tables', async () => {
+    const v1 = await saveRecord(db, 'vehicles', vehicleDraft({ name: 'Car 1' }), 1_000);
+    const v2 = await saveRecord(db, 'vehicles', vehicleDraft({ name: 'Car 2' }), 1_000);
+    const f1 = await saveRecord(
+      db,
+      'fuel',
+      fuelDraft(v1.id, { invoiceNumber: 'QZ87654321', date: '2026-11-10' }),
+      2_000,
+    );
+
+    // Found even when scanning under another vehicle or another table
+    const dup = await findInvoiceDuplicate(db, 'QZ87654321');
+    expect(dup).toEqual({ table: 'fuel', record: f1 });
+
+    // Excludes the record currently being edited
+    expect(await findInvoiceDuplicate(db, 'QZ87654321', f1.id)).toBeUndefined();
+
+    // Ignores soft-deleted records
+    await softDelete(db, 'fuel', f1.id, 3_000);
+    expect(await findInvoiceDuplicate(db, 'QZ87654321')).toBeUndefined();
+
+    // Ignores records belonging to a soft-deleted vehicle
+    const e2 = await saveRecord(
+      db,
+      'expenses',
+      expenseDraft(v2.id, { invoiceNumber: 'PK11112222', date: '2026-11-12' }),
+      4_000,
+    );
+    expect((await findInvoiceDuplicate(db, 'PK11112222'))?.record.id).toBe(e2.id);
+    await softDelete(db, 'vehicles', v2.id, 5_000);
+    expect(await findInvoiceDuplicate(db, 'PK11112222')).toBeUndefined();
   });
 });

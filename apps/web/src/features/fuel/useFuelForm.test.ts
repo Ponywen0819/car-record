@@ -246,6 +246,20 @@ describe('submit', () => {
     });
     expect(res).toEqual({ ok: false, reason: 'error', message: 'boom' });
   });
+
+  it('preserves an explicit 0 for total or unitPrice instead of overwriting with solvePrice', async () => {
+    const { result } = setup();
+    act(() => result.current.setField('amount', '30'));
+    act(() => result.current.setField('unitPrice', '30'));
+    act(() => result.current.setField('total', '0'));
+    let res: Awaited<ReturnType<typeof result.current.submit>> | undefined;
+    await act(async () => {
+      res = await result.current.submit();
+    });
+    expect(res?.ok).toBe(true);
+    const [, , draft] = vi.mocked(repo.saveRecord).mock.calls[0]!;
+    expect(draft).toMatchObject({ amount: 30, unitPrice: 30, cost: 0 });
+  });
 });
 
 describe('invoice scan', () => {

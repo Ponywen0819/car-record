@@ -48,6 +48,26 @@ describe('buildStats', () => {
     expect(s.costPerKm).toBe(2.5);
     expect(s.totalDistance).toBe(600);
   });
+
+  it('excludes future-dated costs and readings after today from monthly charts so tiles and charts agree', () => {
+    vi.mocked(domain.collectCosts).mockReturnValueOnce([
+      { date: '2026-11-10', category: 'fuel', cost: 1000 },
+      { date: '2026-11-29', category: 'fuel', cost: 2000 },
+    ]);
+    vi.mocked(domain.collectReadings).mockReturnValueOnce([
+      { date: '2026-11-10', odometer: 50000, source: 'fuel' },
+      { date: '2026-11-29', odometer: 51000, source: 'fuel' },
+    ]);
+    buildStats(data, '2026-11-23', 6);
+    expect(domain.monthlyCosts).toHaveBeenCalledWith(
+      [{ date: '2026-11-10', category: 'fuel', cost: 1000 }],
+      expect.any(Array),
+    );
+    expect(domain.monthlyDistance).toHaveBeenCalledWith(
+      [{ date: '2026-11-10', odometer: 50000, source: 'fuel' }],
+      expect.any(Array),
+    );
+  });
 });
 
 describe('categoryLabel', () => {
