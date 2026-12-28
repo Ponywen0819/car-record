@@ -1,43 +1,36 @@
 import { useEffect } from 'react';
-import { useHistory, useLocation } from 'react-router-dom';
+import { useHistory } from 'react-router-dom';
 import { useServices, useSyncStatus } from './services';
 import { useVehicleContext, useVehicleSelection } from './vehicleContext';
 import { useFormSheet } from './FormSheet';
-import { SideNav } from './SideNav';
-import { activeNav } from './navigation';
+import { TopNav } from './TopNav';
 import { createShortcutHandler } from './shortcuts';
 import { SyncChip } from '../components/SyncChip';
 
 /** Overlays that own the keyboard while open. */
 const OVERLAY_SELECTOR = '[aria-modal="true"], [role="menu"]';
 
-/** Side navigation wired to the router, vehicle selection, form sheet and sync engine. */
+/** Top navigation wired to the router, vehicle selection, form sheet and sync engine. */
 export function DesktopNav() {
   const history = useHistory();
-  const location = useLocation();
   const sheet = useFormSheet();
   const { engine } = useServices();
   const status = useSyncStatus();
   const { vehicle } = useVehicleContext();
   const { vehicles, setCurrentId } = useVehicleSelection();
-  const navigate = (path: string) => {
-    if (location.pathname !== path) history.push(path);
-  };
 
   return (
-    <SideNav
+    <TopNav
       vehicles={vehicles}
       currentId={vehicle.id}
       onSelectVehicle={setCurrentId}
-      active={activeNav(location.pathname)}
-      onNavigate={navigate}
       onAdd={(kind) => sheet.open({ kind })}
       ev={vehicle.fuelType === 'ev'}
-      footer={
+      status={
         <SyncChip
           status={status}
           // failed uploads need the details page — a plain sync would be a no-op
-          onTap={status.failed > 0 ? () => navigate('/settings') : () => void engine.syncNow()}
+          onTap={status.failed > 0 ? () => history.push('/settings') : () => void engine.syncNow()}
         />
       }
     />

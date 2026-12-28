@@ -1,5 +1,5 @@
 import { useRef } from 'react';
-import { Page, PageHeader } from '@ponywen0819/ui-kit';
+import { Button, Page, PageHeader } from '@ponywen0819/ui-kit';
 import { Link, useHistory } from 'react-router-dom';
 import { useServices, useSyncStatus } from '../../app/services';
 import { useVehicleContext, useVehicleSelection } from '../../app/vehicleContext';
@@ -30,7 +30,7 @@ function VehicleCard() {
 
   return (
     <div
-      className="card odo-card"
+      className="odo"
       onTouchStart={(e) => {
         const t = e.touches[0];
         start.current = t ? { x: t.clientX, y: t.clientY } : null;
@@ -45,24 +45,20 @@ function VehicleCard() {
       }}
     >
       <div className="vehicle-switch">
-        {multi ? (
-          <button type="button" aria-label="上一台車" onClick={() => go(-1)}>
-            ‹
-          </button>
-        ) : (
-          <span />
-        )}
         <span className="vehicle-name">{vehicle.name}</span>
         {multi ? (
-          <button type="button" aria-label="下一台車" onClick={() => go(1)}>
-            ›
-          </button>
-        ) : (
-          <span />
-        )}
+          <>
+            <button type="button" aria-label="上一台車" onClick={() => go(-1)}>
+              ‹
+            </button>
+            <button type="button" aria-label="下一台車" onClick={() => go(1)}>
+              ›
+            </button>
+          </>
+        ) : null}
       </div>
       <div className="odo-label">{est?.isEstimated ? '預估目前里程' : '目前里程'}</div>
-      <div className="odo-value">{est ? formatKm(est.value) : '— km'}</div>
+      <div className="odo-value">{est ? formatKm(est.value) : '—'}</div>
       <div className="odo-sub">
         {est
           ? `上次紀錄 ${formatKm(est.last.odometer)}（${est.last.date}）${est.dailyKm ? ` · 每日約 ${formatNumber(est.dailyKm, 1)} km` : ''}`
@@ -84,28 +80,24 @@ function EconomyCard() {
   const unit = economyUnit(vehicle.fuelType);
   if (!state.latestEconomy) {
     return (
-      <div className="card muted" style={{ fontSize: 14 }}>
+      <p className="empty">
         需要兩次「{vehicle.fuelType === 'ev' ? '充飽' : '加滿'}」的紀錄才能計算{vehicle.fuelType === 'ev' ? '電耗' : '油耗'}。
-      </div>
+      </p>
     );
   }
   const a = state.anomaly;
   return (
-    <div className="card">
-      <div className="economy-row">
-        <div>
-          <div className="big">{formatNumber(state.latestEconomy.kmPerUnit, 1)}</div>
-          <div className="small">最近 {unit}</div>
-        </div>
-        <div>
-          <div className="big">{state.averageEconomy !== null ? formatNumber(state.averageEconomy, 1) : '—'}</div>
-          <div className="small">平均 {unit}</div>
-        </div>
-        <div>
-          <div className="big">{formatNumber(state.latestEconomy.distanceKm)}</div>
-          <div className="small">這次行駛 km</div>
-        </div>
-      </div>
+    <div className="block">
+      <dl className="ui-dl ui-dl-strip">
+        <dt>最近</dt>
+        <dd>
+          {formatNumber(state.latestEconomy.kmPerUnit, 1)} {unit}
+        </dd>
+        <dt>平均</dt>
+        <dd>{state.averageEconomy !== null ? `${formatNumber(state.averageEconomy, 1)} ${unit}` : '—'}</dd>
+        <dt>這次行駛</dt>
+        <dd>{formatNumber(state.latestEconomy.distanceKm)} km</dd>
+      </dl>
       {a ? (
         <div className="hint-box" role="status">
           ⚠ 最近油耗 {formatNumber(a.latest.kmPerUnit, 1)} {unit}，比平均 {formatNumber(a.average, 1)} 差了{' '}
@@ -130,31 +122,28 @@ export function HomePage() {
 
   const reminders = (
     <>
-      <div className="section-title">
-        <span>保養提醒</span>
+      <div className="ui-section-head">
+        <h2>保養提醒</h2>
         <Link to="/reminders">全部</Link>
       </div>
       {shownReminders.length > 0 ? (
-        <ul className="ui-list ui-list-inset">
+        <ul className="ui-list">
           {shownReminders.map((s) => (
             <ReminderItem key={s.rule.id} status={s} />
           ))}
         </ul>
       ) : (
-        <div className="card empty">
-          還沒有提醒規則。
-          <br />
-          <button type="button" className="plain-button" style={{ marginTop: 8, padding: '0 16px' }} onClick={() => sheet.open({ kind: 'reminderRule' })}>
-            新增提醒規則
-          </button>
+        <div className="empty">
+          <p>還沒有提醒規則。</p>
+          <Button onClick={() => sheet.open({ kind: 'reminderRule' })}>新增提醒規則</Button>
         </div>
       )}
       {urgent.length === 0 && state.reminders.length > 0 ? (
-        <div className="ui-field-hint" style={{ margin: '6px 20px' }}>
+        <div className="page-hint">
           👍 目前沒有快到期的保養
         </div>
       ) : null}
-      <div className="ui-field-hint" style={{ margin: '6px 20px' }}>
+      <div className="page-hint">
         {hint('reminders', desktop)}
       </div>
     </>
@@ -162,28 +151,28 @@ export function HomePage() {
 
   const deadlineSection = (
     <>
-      <div className="section-title">
-        <span>證件與費用到期</span>
+      <div className="ui-section-head">
+        <h2>證件與費用到期</h2>
         <button type="button" onClick={() => sheet.open({ kind: 'deadline' })}>
           新增
         </button>
       </div>
       {deadlines.length > 0 ? (
-        <ul className="ui-list ui-list-inset">
+        <ul className="ui-list">
           {deadlines.map((d) => (
             <DeadlineItem key={d.deadline.id} status={d} />
           ))}
         </ul>
       ) : (
-        <div className="card empty">保險、驗車、牌照稅等到期日可以加在這裡。</div>
+        <p className="empty">保險、驗車、牌照稅等到期日可以加在這裡。</p>
       )}
     </>
   );
 
   const economy = (
     <>
-      <div className="section-title">
-        <span>油耗</span>
+      <div className="ui-section-head">
+        <h2>油耗</h2>
         <Link to="/stats">統計</Link>
       </div>
       <EconomyCard />
@@ -192,14 +181,13 @@ export function HomePage() {
 
   return (
     <Page
-      className="page-wide"
       onRefresh={async () => {
         await engine.syncNow();
       }}
       header={
         <PageHeader
           title="首頁"
-          // desktop: the sync chip lives in the side nav
+          // desktop: the sync chip lives in the top nav
           end={
             desktop ? null : (
               <SyncChip

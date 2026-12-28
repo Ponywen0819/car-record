@@ -68,7 +68,7 @@ export function ReminderItem(props: { status: ReminderStatus }) {
         subtitle={reminderSummary(s)}
         end={
           <span className={`level-note tone-${LEVEL_COLORS[s.level]}`}>
-            {s.snoozed ? '已延後' : LEVEL_TEXT[s.level]}
+            {s.snoozed ? '已延後' : s.level === 'unknown' ? '—' : LEVEL_TEXT[s.level]}
           </span>
         }
         trailing={

@@ -70,14 +70,14 @@ function MainTabBar() {
 }
 
 /**
- * Phone: the bottom tab bar. Desktop (≥ 992px): side navigation + the same tab outlet;
+ * Phone: the bottom tab bar. Desktop (≥ 992px): top navigation + the same tab outlet;
  * AppFrame keeps the main slot mounted across width changes.
  */
 function Shell() {
   const desktop = useIsDesktop();
   useKeyboardShortcuts();
   return (
-    <AppFrame wide={desktop} sideNav={<DesktopNav />} tabBar={<MainTabBar />}>
+    <AppFrame wide={desktop} header={<DesktopNav />} tabBar={<MainTabBar />}>
       <TabOutlet tabs={TABS} redirectUnknownTo="/home">
         <Route exact path="/records/:table/:id" component={EditRecordPage} />
         <Route exact path="/add/:kind" component={AddRoute} />

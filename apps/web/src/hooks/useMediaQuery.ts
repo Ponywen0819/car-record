@@ -2,7 +2,7 @@ import { matchesMedia, useMediaQuery } from '@ponywen0819/ui-kit';
 
 export { useMediaQuery };
 
-/** Wide-window layout (side nav, dialog forms) from Ionic's "lg" breakpoint up. */
+/** Wide-window layout (top nav, dialog forms) from Ionic's "lg" breakpoint up. */
 export const DESKTOP_QUERY = '(min-width: 992px)';
 
 export function useIsDesktop(): boolean {

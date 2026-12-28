@@ -1,10 +1,13 @@
 import './chartSetup';
-import { Bar, Doughnut, Line } from 'react-chartjs-2';
+import { Bar, Line } from 'react-chartjs-2';
+import { Meter } from '@ponywen0819/ui-kit';
 import type { FuelType } from '@car-record/shared';
 import { formatMoney, formatNumber } from '../../lib/format';
 import { economyUnit } from '../dashboard/dashboardModel';
 import { CATEGORY_COLORS, type StatsResult } from './statsModel';
 
+/** The kit's primary, between its light and dark value: canvas can't follow light-dark(). */
+const MAIN = '#2a9390';
 const color = (category: string) => CATEGORY_COLORS[category] ?? '#9ca3af';
 
 export default function StatsCharts(props: { stats: StatsResult; fuelType: FuelType }) {
@@ -13,31 +16,22 @@ export default function StatsCharts(props: { stats: StatsResult; fuelType: FuelT
 
   return (
     <>
-      <div className="tiles">
-        <div className="tile">
-          <div className="tile-label">總花費</div>
-          <div className="tile-value">{formatMoney(stats.totalCost)}</div>
-        </div>
-        <div className="tile">
-          <div className="tile-label">每公里成本</div>
-          <div className="tile-value">{stats.costPerKm !== null ? `$${formatNumber(stats.costPerKm, 2)}` : '—'}</div>
-        </div>
-        <div className="tile">
-          <div className="tile-label">行駛里程</div>
-          <div className="tile-value">{formatNumber(stats.totalDistance)} km</div>
-        </div>
-        <div className="tile">
-          <div className="tile-label">平均油耗</div>
-          <div className="tile-value">
-            {stats.averageEconomy !== null ? `${formatNumber(stats.averageEconomy, 1)}` : '—'}
-            <span style={{ fontSize: 13, fontWeight: 500 }}> {unit}</span>
-          </div>
-        </div>
+      <div className="block">
+        <dl className="ui-dl ui-dl-strip">
+          <dt>總花費</dt>
+          <dd>{formatMoney(stats.totalCost)}</dd>
+          <dt>每公里成本</dt>
+          <dd>{stats.costPerKm !== null ? `$${formatNumber(stats.costPerKm, 2)}` : '—'}</dd>
+          <dt>行駛里程</dt>
+          <dd>{formatNumber(stats.totalDistance)} km</dd>
+          <dt>平均{fuelType === 'ev' ? '電耗' : '油耗'}</dt>
+          <dd>{stats.averageEconomy !== null ? `${formatNumber(stats.averageEconomy, 1)} ${unit}` : '—'}</dd>
+        </dl>
       </div>
 
       <div className="chart-grid">
-        <div className="card chart-card">
-          <h3>油耗趨勢（{unit}）</h3>
+        <section>
+          <h2>油耗趨勢（{unit}）</h2>
           {stats.economy.length > 0 ? (
             <div className="chart-box" role="img" aria-label="油耗趨勢圖">
               <Line
@@ -47,8 +41,8 @@ export default function StatsCharts(props: { stats: StatsResult; fuelType: FuelT
                     {
                       label: unit,
                       data: stats.economy.map((p) => Math.round(p.kmPerUnit * 10) / 10),
-                      borderColor: '#1f6feb',
-                      backgroundColor: '#1f6feb',
+                      borderColor: MAIN,
+                      backgroundColor: MAIN,
                       tension: 0.3,
                       pointRadius: 4,
                       pointHoverRadius: 6,
@@ -72,12 +66,12 @@ export default function StatsCharts(props: { stats: StatsResult; fuelType: FuelT
               />
             </div>
           ) : (
-            <div className="empty">這段期間沒有兩次加滿的紀錄。</div>
+            <p className="empty">這段期間沒有兩次加滿的紀錄。</p>
           )}
-        </div>
-  
-        <div className="card chart-card">
-          <h3>每月花費</h3>
+        </section>
+
+        <section>
+          <h2>每月花費</h2>
           <div className="chart-box" role="img" aria-label="每月花費圖">
             <Bar
               data={{
@@ -96,48 +90,41 @@ export default function StatsCharts(props: { stats: StatsResult; fuelType: FuelT
               }}
             />
           </div>
-        </div>
-  
-        <div className="card chart-card">
-          <h3>花費分布</h3>
+        </section>
+
+        <section>
+          <h2>花費分布</h2>
           {stats.categories.length > 0 ? (
-            <div className="chart-box small" role="img" aria-label="花費分布圖">
-              <Doughnut
-                data={{
-                  labels: stats.categories.map((c) => c.label),
-                  datasets: [
-                    {
-                      data: stats.categories.map((c) => c.total),
-                      backgroundColor: stats.categories.map((c) => color(c.category)),
-                      borderWidth: 0,
-                    },
-                  ],
-                }}
-                options={{
-                  interaction: { mode: 'nearest', intersect: true },
-                  plugins: {
-                    legend: { position: 'right', labels: { boxWidth: 10 } },
-                    tooltip: {
-                      callbacks: {
-                        label: (ctx) => {
-                          const v = Number(ctx.raw);
-                          const pct = stats.totalCost > 0 ? Math.round((v / stats.totalCost) * 100) : 0;
-                          return `${ctx.label}：${formatMoney(v)}（${pct}%）`;
-                        },
-                      },
-                    },
-                  },
-                }}
-              />
+            <div className="block">
+              <table className="ui-table" aria-label="花費分布">
+                <thead>
+                  <tr>
+                    <th scope="col">類別</th>
+                    <th scope="col">金額</th>
+                    <th scope="col">比例</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {stats.categories.map((c) => (
+                    <tr key={c.category}>
+                      <th scope="row">{c.label}</th>
+                      <td>{formatMoney(c.total)}</td>
+                      <td>
+                        <Meter value={stats.totalCost > 0 ? c.total / stats.totalCost : null} />
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
             </div>
           ) : (
-            <div className="empty">這段期間沒有花費紀錄。</div>
+            <p className="empty">這段期間沒有花費紀錄。</p>
           )}
-        </div>
-  
-        <div className="card chart-card">
-          <h3>每月行駛距離（km）</h3>
-          <div className="chart-box small" role="img" aria-label="每月行駛距離圖">
+        </section>
+
+        <section>
+          <h2>每月行駛距離（km）</h2>
+          <div className="chart-box" role="img" aria-label="每月行駛距離圖">
             <Bar
               data={{
                 labels: stats.monthLabels,
@@ -145,7 +132,7 @@ export default function StatsCharts(props: { stats: StatsResult; fuelType: FuelT
                   {
                     label: 'km',
                     data: stats.distance.map((d) => Math.round(d.km)),
-                    backgroundColor: '#34c759',
+                    backgroundColor: MAIN,
                     borderRadius: 3,
                   },
                 ],
@@ -153,7 +140,7 @@ export default function StatsCharts(props: { stats: StatsResult; fuelType: FuelT
               options={{ plugins: { legend: { display: false } }, scales: { y: { beginAtZero: true } } }}
             />
           </div>
-        </div>
+        </section>
       </div>
     </>
   );

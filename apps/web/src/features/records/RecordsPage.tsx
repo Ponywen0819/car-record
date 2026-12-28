@@ -116,7 +116,7 @@ export function RecordsPage() {
       }
     >
       {groups.length === 0 ? (
-        <div className="empty">{hint('recordsEmpty', desktop)}</div>
+        <p className="empty">{hint('recordsEmpty', desktop)}</p>
       ) : (
         groups.map((g) => (
           <div key={g.month}>
@@ -134,7 +134,7 @@ export function RecordsPage() {
           </div>
         ))
       )}
-      <div className="ui-field-hint" style={{ margin: '12px 20px 32px', textAlign: 'center' }}>
+      <div className="page-hint">
         {hint('records', desktop)}
       </div>
     </Page>

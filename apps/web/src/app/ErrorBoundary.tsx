@@ -1,3 +1,4 @@
+import { Button } from '@ponywen0819/ui-kit';
 import { Component, type ErrorInfo, type ReactNode } from 'react';
 
 interface State {
@@ -22,9 +23,9 @@ export class ErrorBoundary extends Component<{ children: ReactNode }, State> {
       <div className="error-screen" role="alert">
         <h2>畫面發生錯誤</h2>
         <p>資料仍保存在手機上，重新載入通常就能恢復。</p>
-        <button type="button" className="plain-button" style={{ padding: '0 20px' }} onClick={() => window.location.reload()}>
+        <Button onClick={() => window.location.reload()}>
           重新載入
-        </button>
+        </Button>
         <pre>{this.state.error.message}</pre>
       </div>
     );

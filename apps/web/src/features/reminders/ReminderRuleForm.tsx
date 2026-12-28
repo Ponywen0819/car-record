@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react';
-import { Field } from '@ponywen0819/ui-kit';
+import { Button, Field } from '@ponywen0819/ui-kit';
 import type { FormProps } from '../../app/formRequest';
 import { useServices } from '../../app/services';
 import { useVehicleContext } from '../../app/vehicleContext';
@@ -83,15 +83,15 @@ export function ReminderRuleForm(props: FormProps<Extract<FormProps['request'], 
       {form.snoozed ? (
         <div className="hint-box">
           已延後提醒{snoozeParts.length > 0 ? `至 ${snoozeParts.join(' / ')}` : ''}
-          <button type="button" className="plain-button" style={{ marginLeft: 8, minHeight: 40, verticalAlign: 'middle' }} onClick={form.clearSnooze}>
+          <Button onClick={form.clearSnooze}>
             取消延後
-          </button>
+          </Button>
         </div>
       ) : null}
       {record ? (
-        <button type="button" className="danger-link" disabled={busy} onClick={() => void onDelete()}>
+        <Button variant="danger" className="form-delete" disabled={busy} onClick={() => void onDelete()}>
           {deleting ? '刪除中…' : '刪除此提醒規則'}
-        </button>
+        </Button>
       ) : null}
     </FormLayout>
   );
