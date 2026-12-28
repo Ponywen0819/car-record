@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { NavLink } from 'react-router-dom';
 import { buttonClass, MenuButton, SiteHeader } from '@ponywen0819/ui-kit';
-import { NAV_ITEMS } from './navigation';
+import { NAV_ITEMS, PORTAL } from './navigation';
 import type { AddKind } from './deepLink';
 
 export interface TopNavProps {
@@ -26,6 +26,7 @@ export function TopNav(props: TopNavProps) {
 
   return (
     <SiteHeader
+      portal={PORTAL}
       brand="車輛記錄"
       navLabel="主要導覽"
       nav={NAV_ITEMS.map((n) => (

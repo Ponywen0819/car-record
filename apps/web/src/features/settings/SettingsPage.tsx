@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Button, Icon, ListItem, Page, PageHeader, SwipeRow, Switch, ThemeSelect, useActionSheet } from '@ponywen0819/ui-kit';
 import { FUEL_TYPE_LABELS, type Deadline, type ReminderRule, type Vehicle } from '@car-record/shared';
 import pkg from '../../../package.json';
+import { PORTAL } from '../../app/navigation';
 import { useServices, useSyncStatus } from '../../app/services';
 import { useVehicleContext, useVehicleSelection } from '../../app/vehicleContext';
 import { useFormSheet } from '../../app/FormSheet';
@@ -182,6 +183,27 @@ function SyncSection() {
   );
 }
 
+/** The way back to the portal on the phone; on desktop the top navigation has it. */
+export function PortalSection() {
+  if (useIsDesktop()) return null;
+  return (
+    <>
+      <h2>其他服務</h2>
+      <ul className="ui-list">
+        <li className="ui-item">
+          <a className="ui-item-main" href={PORTAL.href} style={{ textDecoration: 'none' }}>
+            <span className="ui-item-text">
+              <span className="ui-item-title">回到 {PORTAL.label}</span>
+              <span className="ui-item-subtitle">所有服務的入口</span>
+            </span>
+            <Icon name="chevron-forward" size={18} className="ui-item-detail" />
+          </a>
+        </li>
+      </ul>
+    </>
+  );
+}
+
 export function SettingsPage() {
   const { vehicle, data, state, today } = useVehicleContext();
   const { vehicles, current } = useVehicleSelection();
@@ -282,6 +304,8 @@ export function SettingsPage() {
         <ul className="ui-list">
           <ListItem title="配色" trailing={<ThemeSelect />} />
         </ul>
+
+        <PortalSection />
 
         <h2>關於</h2>
         <ul className="ui-list">
