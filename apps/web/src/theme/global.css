@@ -404,8 +404,15 @@ select {
   color: var(--muted);
   font-size: var(--fs-control);
 }
+/* Text, like every other 「新增」 in the app: the header holds no filled buttons. */
 .nav-add {
-  padding-block: 5px;
+  border: 0;
+  background: none;
+  padding: 8px 0;
+  color: var(--primary);
+  font: inherit;
+  font-size: var(--fs-control);
+  cursor: pointer;
 }
 
 /* Full-page forms line up with the page header and stay readable. */

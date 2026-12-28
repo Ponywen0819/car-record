@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import { NavLink } from 'react-router-dom';
-import { buttonClass, MenuButton, SiteHeader } from '@ponywen0819/ui-kit';
+import { MenuButton, SiteHeader } from '@ponywen0819/ui-kit';
 import { NAV_ITEMS, PORTAL } from './navigation';
 import type { AddKind } from './deepLink';
 
@@ -57,7 +57,7 @@ export function TopNav(props: TopNavProps) {
             label="新增紀錄"
             items={addItems}
             align="end"
-            buttonClassName={buttonClass('primary', { className: 'nav-add' })}
+            buttonClassName="nav-add"
             title="新增紀錄（N：直接記加油）"
           >
             新增紀錄
