@@ -64,8 +64,8 @@ importers:
         specifier: workspace:*
         version: link:../../packages/shared
       '@ponywen0819/ui-kit':
-        specifier: https://github.com/Ponywen0819/ui-kit/releases/download/v0.7.0/ponywen0819-ui-kit-0.7.0.tgz
-        version: https://github.com/Ponywen0819/ui-kit/releases/download/v0.7.0/ponywen0819-ui-kit-0.7.0.tgz(react@18.3.1)(vite@8.3.8(@types/node@22.20.5)(esbuild@0.28.2)(terser@5.51.4)(tsx@4.23.15))
+        specifier: https://github.com/Ponywen0819/ui-kit/releases/download/v0.7.1/ponywen0819-ui-kit-0.7.1.tgz
+        version: https://github.com/Ponywen0819/ui-kit/releases/download/v0.7.1/ponywen0819-ui-kit-0.7.1.tgz(react@18.3.1)(vite@8.3.8(@types/node@22.20.5)(esbuild@0.28.2)(terser@5.51.4)(tsx@4.23.15))
       chart.js:
         specifier: ^4.6.1
         version: 4.6.1
@@ -887,9 +887,9 @@ packages:
   '@oxc-project/types@0.156.0':
     resolution: {integrity: sha512-1Duyg48TdJNdyhEB8Xn1L36bT9Pv6GUtlKjHxOys8xkaF/rQq3XJE+bAurSK/AgIz5mGFsb77cn9Pb20+WCScw==}
 
-  '@ponywen0819/ui-kit@https://github.com/Ponywen0819/ui-kit/releases/download/v0.7.0/ponywen0819-ui-kit-0.7.0.tgz':
-    resolution: {integrity: sha512-D3kVfUkjdsqJrv8cvK+ZzNR1eBzW0DpjcJv3sotmaZGQM9lF6S9KLcLUuxb6NaqF9pCBwRU5TjCdZckBqNx9wg==, tarball: https://github.com/Ponywen0819/ui-kit/releases/download/v0.7.0/ponywen0819-ui-kit-0.7.0.tgz}
-    version: 0.7.0
+  '@ponywen0819/ui-kit@https://github.com/Ponywen0819/ui-kit/releases/download/v0.7.1/ponywen0819-ui-kit-0.7.1.tgz':
+    resolution: {integrity: sha512-1fLZTIRAGOfF24xpD41ik9SqDtx0HeCSFnVlfvKkBoejZQ6HY5UMZbZlkSctn19yPqOWI/PvJI8XRPKV58JKfg==, tarball: https://github.com/Ponywen0819/ui-kit/releases/download/v0.7.1/ponywen0819-ui-kit-0.7.1.tgz}
+    version: 0.7.1
     engines: {node: '>=18.18'}
     peerDependencies:
       react: ^18.2.0 || ^19.0.0
@@ -3791,7 +3791,7 @@ snapshots:
 
   '@oxc-project/types@0.156.0': {}
 
-  '@ponywen0819/ui-kit@https://github.com/Ponywen0819/ui-kit/releases/download/v0.7.0/ponywen0819-ui-kit-0.7.0.tgz(react@18.3.1)(vite@8.3.8(@types/node@22.20.5)(esbuild@0.28.2)(terser@5.51.4)(tsx@4.23.15))':
+  '@ponywen0819/ui-kit@https://github.com/Ponywen0819/ui-kit/releases/download/v0.7.1/ponywen0819-ui-kit-0.7.1.tgz(react@18.3.1)(vite@8.3.8(@types/node@22.20.5)(esbuild@0.28.2)(terser@5.51.4)(tsx@4.23.15))':
     dependencies:
       react: 18.3.1
     optionalDependencies:
