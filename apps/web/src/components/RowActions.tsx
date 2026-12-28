@@ -1,3 +1,5 @@
+import { Button } from '@ponywen0819/ui-kit';
+
 export interface RowAction {
   label: string;
   onClick: () => void;
@@ -5,17 +7,16 @@ export interface RowAction {
 }
 
 /**
- * Desktop stand-in for swipe actions: small buttons at the end of a list row, shown on
- * hover / keyboard focus (global.css). Clicks don't reach the row (tap / long-press).
+ * Desktop stand-in for swipe actions: small buttons at the end of a list row (global.css). Clicks don't reach the row (tap / long-press).
  */
 export function RowActions(props: { actions: RowAction[] }) {
   return (
     <div slot="end" className="row-actions">
       {props.actions.map((a) => (
-        <button
+        <Button
           key={a.label}
-          type="button"
-          className={`row-action${a.tone === 'danger' ? ' danger' : ''}`}
+          variant={a.tone}
+          className="row-action"
           onPointerDown={(e) => e.stopPropagation()}
           onContextMenu={(e) => e.stopPropagation()}
           onClick={(e) => {
@@ -24,7 +25,7 @@ export function RowActions(props: { actions: RowAction[] }) {
           }}
         >
           {a.label}
-        </button>
+        </Button>
       ))}
     </div>
   );

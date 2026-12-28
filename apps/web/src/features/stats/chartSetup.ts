@@ -1,11 +1,9 @@
 /** Register only the Chart.js pieces the stats screen uses (tree-shaking). */
 import {
-  ArcElement,
   BarController,
   BarElement,
   CategoryScale,
   Chart,
-  DoughnutController,
   Legend,
   LineController,
   LineElement,
@@ -15,11 +13,9 @@ import {
 } from 'chart.js';
 
 Chart.register(
-  ArcElement,
   BarController,
   BarElement,
   CategoryScale,
-  DoughnutController,
   Legend,
   LineController,
   LineElement,

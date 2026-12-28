@@ -38,7 +38,7 @@ export function SyncFailures(props: { entries: OutboxEntry[]; onRetry: () => voi
         const d = describeFailedEntry(e);
         return <ListItem key={e.seq ?? e.mutationId} title={d.title} subtitle={d.error ?? '未知錯誤'} />;
       })}
-      <li className="ui-item" style={{ padding: '8px 16px' }}>
+      <li className="list-block">
         <span className="ui-item-subtitle">
           重試會重新送出這些變更；若一直失敗，再編輯該筆紀錄會以新內容取代舊變更。
         </span>

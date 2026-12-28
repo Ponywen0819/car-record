@@ -105,8 +105,8 @@ export function SwitchRow(props: { label: string; checked: boolean; onChange: (v
 /** "Show more fields" button (non-gesture alternative to dragging the sheet up). */
 export function MoreFieldsButton(props: { label: string; onClick: () => void }) {
   return (
-    <button type="button" className="more-button pressable" onClick={props.onClick}>
-      ＋ {props.label}
-    </button>
+    <Button block onClick={props.onClick}>
+      {props.label}
+    </Button>
   );
 }

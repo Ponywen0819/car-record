@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Icon, ListItem, Page, PageHeader, SwipeRow, Switch, ThemeSelect, useActionSheet } from '@ponywen0819/ui-kit';
+import { Button, Icon, ListItem, Page, PageHeader, SwipeRow, Switch, ThemeSelect, useActionSheet } from '@ponywen0819/ui-kit';
 import { FUEL_TYPE_LABELS, type Deadline, type ReminderRule, type Vehicle } from '@car-record/shared';
 import pkg from '../../../package.json';
 import { useServices, useSyncStatus } from '../../app/services';
@@ -73,15 +73,9 @@ export function VehicleRow(props: { vehicle: Vehicle; current: boolean }) {
         subtitle={[v.plate, v.brand, v.model, FUEL_TYPE_LABELS[v.fuelType]].filter(Boolean).join(' · ')}
         trailing={
           <>
-            <button
-              type="button"
-              className="plain-button"
-              style={{ padding: '0 12px' }}
-              aria-label={`編輯 ${v.name}`}
-              onClick={edit}
-            >
+            <Button aria-label={`編輯 ${v.name}`} onClick={edit}>
               編輯
-            </button>
+            </Button>
             {desktop ? <RowActions actions={[{ label: '刪除', onClick: remove, tone: 'danger' }]} /> : null}
           </>
         }
@@ -164,10 +158,8 @@ function SyncSection() {
 
   return (
     <>
-      <div className="section-title">
-        <span>同步</span>
-      </div>
-      <ul className="ui-list ui-list-inset">
+      <h2>同步</h2>
+      <ul className="ui-list">
         <ListItem
           title="狀態"
           subtitle={`${info.label}${status.lastSyncAt ? ` · 上次同步 ${new Date(status.lastSyncAt).toLocaleString('zh-TW')}` : ''}`}
@@ -175,11 +167,11 @@ function SyncSection() {
         <SyncFailures entries={failedEntries} onRetry={() => void engine.retryFailed()} />
         <ListItem title={<span className="action-primary">立即同步</span>} onClick={() => void engine.syncNow()} />
         <ListItem title="API Token（選用）" subtitle="server 有設定 API_TOKEN 時才需要" />
-        <li style={{ padding: '0 16px 12px' }}>
+        <li className="list-block">
           <ApiTokenField />
         </li>
         {persisted !== null ? (
-          <li className="ui-item" style={{ padding: '10px 16px' }}>
+          <li className="list-block">
             <span className="ui-item-subtitle">
               本機儲存：{persisted ? '已啟用持久化' : '可能被系統清除（未上傳的變更有遺失風險）'}
             </span>
@@ -214,42 +206,42 @@ export function SettingsPage() {
 
   return (
     <Page header={<PageHeader title="設定" />}>
-      <div className="section-title">
-          <span>車輛</span>
+      <div className="ui-section-head">
+          <h2>車輛</h2>
           <button type="button" onClick={() => sheet.open({ kind: 'vehicle' })}>
             新增車輛
           </button>
         </div>
-        <ul className="ui-list ui-list-inset">
+        <ul className="ui-list">
           {vehicles.map((v) => (
             <VehicleRow key={v.id} vehicle={v} current={v.id === activeId} />
           ))}
         </ul>
 
-        <div className="section-title">
-          <span>{vehicle.name} · 保養提醒規則</span>
+        <div className="ui-section-head">
+          <h2>{vehicle.name} · 保養提醒規則</h2>
           <button type="button" onClick={() => sheet.open({ kind: 'reminderRule' })}>
             新增
           </button>
         </div>
         {data.reminderRules.length > 0 ? (
-          <ul className="ui-list ui-list-inset">
+          <ul className="ui-list">
             {data.reminderRules.map((r) => (
               <RuleRow key={r.id} rule={r} snoozed={isReminderSnoozed(r, currentOdometer, today)} />
             ))}
           </ul>
         ) : (
-          <div className="card empty">沒有提醒規則。</div>
+          <p className="empty">沒有提醒規則。</p>
         )}
 
-        <div className="section-title">
-          <span>證件與費用到期</span>
+        <div className="ui-section-head">
+          <h2>證件與費用到期</h2>
           <button type="button" onClick={() => sheet.open({ kind: 'deadline' })}>
             新增
           </button>
         </div>
         {data.deadlines.length > 0 ? (
-          <ul className="ui-list ui-list-inset">
+          <ul className="ui-list">
             {[...data.deadlines]
               .sort((a, b) => a.dueDate.localeCompare(b.dueDate))
               .map((d) => (
@@ -257,13 +249,11 @@ export function SettingsPage() {
               ))}
           </ul>
         ) : (
-          <div className="card empty">保險、定期驗車、駕照、牌照稅、燃料費。</div>
+          <p className="empty">保險、定期驗車、駕照、牌照稅、燃料費。</p>
         )}
 
-        <div className="section-title">
-          <span>資料匯出／匯入</span>
-        </div>
-        <ul className="ui-list ui-list-inset">
+        <h2>資料匯出／匯入</h2>
+        <ul className="ui-list">
           <ListItem title="匯出備份（JSON）" subtitle="所有車輛與紀錄" detail onClick={() => void exporters.exportJson()} />
           <ListItem title="匯出 CSV" subtitle="可用 Excel／Numbers 開啟" detail onClick={chooseCsv} />
           <ListItem title="提醒加入行事曆（.ics）" subtitle="由 iOS 行事曆負責通知" detail onClick={() => void exporters.exportIcs()} />
@@ -288,17 +278,13 @@ export function SettingsPage() {
 
         <SyncSection />
 
-        <div className="section-title">
-          <span>外觀</span>
-        </div>
-        <ul className="ui-list ui-list-inset">
+        <h2>外觀</h2>
+        <ul className="ui-list">
           <ListItem title="配色" trailing={<ThemeSelect />} />
         </ul>
 
-        <div className="section-title">
-          <span>關於</span>
-        </div>
-        <ul className="ui-list ui-list-inset">
+        <h2>關於</h2>
+        <ul className="ui-list">
           <ListItem title="版本" end={`v${pkg.version}`} />
         </ul>
         <div style={{ height: 32 }} />

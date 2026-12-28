@@ -22,7 +22,6 @@ export function StatsPage() {
 
   return (
     <Page
-      className="page-wide"
       header={
         <PageHeader title="統計">
           <SegmentedControl
@@ -60,7 +59,7 @@ export function StatsPage() {
         >
           <StatsCharts stats={stats} fuelType={vehicle.fuelType} />
         </Suspense>
-        <div className="ui-field-hint" style={{ margin: '12px 20px 32px', textAlign: 'center' }}>
+        <div className="page-hint">
           {stats.range.from} ～ {stats.range.to} · {hint('stats', desktop)}
         </div>
       </div>

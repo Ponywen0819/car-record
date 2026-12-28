@@ -1,46 +1,54 @@
 import { describe, expect, it, vi } from 'vitest';
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { SideNav, type SideNavProps } from './SideNav';
+import { MemoryRouter, useLocation } from 'react-router-dom';
+import { TopNav, type TopNavProps } from './TopNav';
 
 const vehicles = [
   { id: 'v1', name: '小白' },
   { id: 'v2', name: '小黑' },
 ];
 
-function renderNav(p: Partial<SideNavProps> = {}) {
-  const props: SideNavProps = {
+function Path() {
+  return <output>{useLocation().pathname}</output>;
+}
+
+function renderNav(p: Partial<TopNavProps> = {}) {
+  const props: TopNavProps = {
     vehicles,
     currentId: 'v1',
     onSelectVehicle: vi.fn(),
-    active: 'records',
-    onNavigate: vi.fn(),
     onAdd: vi.fn(),
     ev: false,
     ...p,
   };
-  render(<SideNav {...props} />);
+  render(
+    <MemoryRouter initialEntries={['/records/fuel/abc']}>
+      <TopNav {...props} />
+      <Path />
+    </MemoryRouter>,
+  );
   return props;
 }
 
-describe('<SideNav>', () => {
+describe('<TopNav>', () => {
   it('links every page and marks the active one', () => {
     renderNav();
     const nav = screen.getByRole('navigation', { name: '主要導覽' });
     const links = within(nav).getAllByRole('link');
-    expect(links.map((l) => l.textContent?.replace(/G .$/, '').trim())).toEqual(['首頁', '紀錄', '統計', '提醒', '設定']);
+    expect(links.map((l) => l.textContent)).toEqual(['首頁', '紀錄', '統計', '提醒', '設定']);
     expect(within(nav).getByRole('link', { name: /紀錄/ })).toHaveAttribute('aria-current', 'page');
     expect(within(nav).getByRole('link', { name: /首頁/ })).not.toHaveAttribute('aria-current');
     expect(within(nav).getByRole('link', { name: /統計/ })).toHaveAttribute('href', '/stats');
   });
 
   it('navigates in-app on click', async () => {
-    const p = renderNav();
+    renderNav();
     await userEvent.click(screen.getByRole('link', { name: /統計/ }));
-    expect(p.onNavigate).toHaveBeenCalledWith('/stats');
+    expect(screen.getByRole('status')).toHaveTextContent('/stats');
   });
 
-  it('"＋ 新增紀錄" opens a menu of record kinds', async () => {
+  it('"新增紀錄" opens a menu of record kinds', async () => {
     const p = renderNav();
     const add = screen.getByRole('button', { name: /新增紀錄/ });
     expect(add).toHaveAttribute('aria-expanded', 'false');
@@ -87,8 +95,8 @@ describe('<SideNav>', () => {
     expect(screen.getByText('小白')).toBeInTheDocument();
   });
 
-  it('renders the footer slot (sync status)', () => {
-    renderNav({ footer: <span>✓ 已同步</span> });
+  it('renders the sync status', () => {
+    renderNav({ status: <span>✓ 已同步</span> });
     expect(screen.getByText('✓ 已同步')).toBeInTheDocument();
   });
 
@@ -116,12 +124,12 @@ describe('<SideNav>', () => {
   });
 
   it('lets modified clicks open a new tab', () => {
-    const p = renderNav();
+    renderNav();
     const link = screen.getByRole('link', { name: /統計/ });
     const ev = new MouseEvent('click', { bubbles: true, cancelable: true, button: 0, ctrlKey: true });
     link.dispatchEvent(ev);
     expect(ev.defaultPrevented).toBe(false);
-    expect(p.onNavigate).not.toHaveBeenCalled();
+    expect(screen.getByRole('status')).toHaveTextContent('/records/fuel/abc');
   });
 });
 

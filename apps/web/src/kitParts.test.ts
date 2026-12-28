@@ -39,9 +39,9 @@ describe('ui-kit 0.4 parts replace local copies', () => {
     expect(read('app/AddTabButton.tsx')).toMatch(/\bTabBarAction\b/);
   });
 
-  it('the side nav is built from the kit SideNav, SideNavLink and MenuButton', () => {
-    const nav = read('app/SideNav.tsx');
-    for (const part of ['SideNav', 'SideNavLink', 'MenuButton']) {
+  it('the desktop nav is built from the kit SiteHeader and MenuButton', () => {
+    const nav = read('app/TopNav.tsx');
+    for (const part of ['SiteHeader', 'MenuButton']) {
       expect(nav).toMatch(new RegExp(`import[^;]*\\b${part}\\b[^;]*from '@ponywen0819/ui-kit'`));
     }
   });
@@ -55,9 +55,13 @@ describe('ui-kit 0.4 parts replace local copies', () => {
       '.field-hint',
       '.chip-select',
       '.chip-dot',
-      '.side-nav-menu',
-      '.side-nav-links',
-      '.side-nav-add-button',
+      '.side-nav',
+      '.card',
+      '.tile',
+      '.section-title',
+      '.plain-button',
+      '.more-button',
+      '.danger-link',
     ];
     const left = gone.filter((sel) => new RegExp(`${sel.replace('.', '\\.')}(?![\\w-])`).test(css));
     expect(left).toEqual([]);
