@@ -1,6 +1,6 @@
 {
   "name": "@car-record/web",
-  "version": "0.7.1",
+  "version": "0.7.2",
   "private": true,
   "type": "module",
   "scripts": {
@@ -14,7 +14,7 @@
   },
   "dependencies": {
     "@car-record/shared": "workspace:*",
-    "@ponywen0819/ui-kit": "https://github.com/Ponywen0819/ui-kit/releases/download/v0.7.0/ponywen0819-ui-kit-0.7.0.tgz",
+    "@ponywen0819/ui-kit": "https://github.com/Ponywen0819/ui-kit/releases/download/v0.7.1/ponywen0819-ui-kit-0.7.1.tgz",
     "chart.js": "^4.6.1",
     "dexie": "^4.4.7",
     "dexie-react-hooks": "^4.4.0",
