@@ -36,10 +36,15 @@ describe('<TopNav>', () => {
     renderNav();
     const nav = screen.getByRole('navigation', { name: '主要導覽' });
     const links = within(nav).getAllByRole('link');
-    expect(links.map((l) => l.textContent)).toEqual(['首頁', '紀錄', '統計', '提醒', '設定']);
+    expect(links.map((l) => l.textContent)).toEqual(['ponygames', '首頁', '紀錄', '統計', '提醒', '設定']);
     expect(within(nav).getByRole('link', { name: /紀錄/ })).toHaveAttribute('aria-current', 'page');
     expect(within(nav).getByRole('link', { name: /首頁/ })).not.toHaveAttribute('aria-current');
     expect(within(nav).getByRole('link', { name: /統計/ })).toHaveAttribute('href', '/stats');
+  });
+
+  it('links back to the portal', () => {
+    renderNav();
+    expect(screen.getByRole('link', { name: '回到 ponygames' })).toHaveAttribute('href', 'https://home.ponygames.net/');
   });
 
   it('navigates in-app on click', async () => {

@@ -1,3 +1,6 @@
+/** The portal listing every self-hosted service. */
+export const PORTAL = { href: 'https://home.ponygames.net/', label: 'ponygames' };
+
 export type NavKey = 'home' | 'records' | 'stats' | 'reminders' | 'settings';
 
 export interface NavItem {
