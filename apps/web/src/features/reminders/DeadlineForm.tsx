@@ -3,7 +3,7 @@ import { DEADLINE_KINDS } from '@car-record/shared';
 import type { FormProps } from '../../app/formRequest';
 import { useServices } from '../../app/services';
 import { useVehicleContext } from '../../app/vehicleContext';
-import { ChipSelect } from '@ponywen0819/ui-kit';
+import { Button, ChipSelect } from '@ponywen0819/ui-kit';
 import { FormLayout } from '../../components/FormLayout';
 import { NumberInput, TextArea, TextInput } from '../../components/NumberInput';
 import { errorMessage } from '../forms/formKit';
@@ -68,9 +68,9 @@ export function DeadlineForm(props: FormProps<Extract<FormProps['request'], { ki
       </div>
       <TextArea label="備註" value={values.note} onChange={(v) => setField('note', v)} />
       {record ? (
-        <button type="button" className="danger-link" disabled={busy} onClick={() => void onDelete()}>
+        <Button variant="danger" className="form-delete" disabled={busy} onClick={() => void onDelete()}>
           {deleting ? '刪除中…' : '刪除此到期提醒'}
-        </button>
+        </Button>
       ) : null}
     </FormLayout>
   );

@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { Button } from '@ponywen0819/ui-kit';
 import { useServices } from '../app/services';
 import { useNotify } from '../app/useNotify';
 import { getApiToken, isValidApiToken, setApiToken } from '../app/prefs';
@@ -26,9 +27,7 @@ export function ApiTokenField() {
         onChange={(e) => setToken(e.target.value)}
         style={{ flex: 3 }}
       />
-      <button
-        type="button"
-        className="plain-button"
+      <Button
         onClick={() => {
           const t = token.trim();
           if (t && !isValidApiToken(t)) {
@@ -41,7 +40,7 @@ export function ApiTokenField() {
         }}
       >
         儲存
-      </button>
+      </Button>
     </div>
   );
 }

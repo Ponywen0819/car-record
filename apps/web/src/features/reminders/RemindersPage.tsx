@@ -12,7 +12,7 @@ export function RemindersPage() {
   const sheet = useFormSheet();
   const exporters = useExporters();
   const goBack = useGoBack('/home');
-  // desktop: a top-level page in the side nav, so no back button
+  // desktop: a top-level page in the top nav, so no back button
   const desktop = useIsDesktop();
 
   return (
@@ -25,38 +25,38 @@ export function RemindersPage() {
         />
       }
     >
-      <div className="section-title">
-        <span>{vehicle.name} · 保養提醒</span>
+      <div className="ui-section-head">
+        <h2>{vehicle.name} · 保養提醒</h2>
         <button type="button" onClick={() => sheet.open({ kind: 'reminderRule' })}>
           新增
         </button>
       </div>
       {state.reminders.length > 0 ? (
-        <ul className="ui-list ui-list-inset">
+        <ul className="ui-list">
           {state.reminders.map((s) => (
             <ReminderItem key={s.rule.id} status={s} />
           ))}
         </ul>
       ) : (
-        <div className="card empty">沒有啟用的提醒規則。</div>
+        <p className="empty">沒有啟用的提醒規則。</p>
       )}
 
-      <div className="section-title">
-        <span>證件與費用到期</span>
+      <div className="ui-section-head">
+        <h2>證件與費用到期</h2>
         <button type="button" onClick={() => sheet.open({ kind: 'deadline' })}>
           新增
         </button>
       </div>
       {state.deadlines.length > 0 ? (
-        <ul className="ui-list ui-list-inset">
+        <ul className="ui-list">
           {state.deadlines.map((d) => (
             <DeadlineItem key={d.deadline.id} status={d} />
           ))}
         </ul>
       ) : (
-        <div className="card empty">尚未設定到期提醒。</div>
+        <p className="empty">尚未設定到期提醒。</p>
       )}
-      <div className="ui-field-hint" style={{ margin: '12px 20px 32px' }}>
+      <div className="page-hint">
         iPhone 網頁 App 無法在關閉時跳出通知：可用右上角「加入行事曆」把到期日匯出成 .ics，由行事曆負責提醒。
       </div>
     </Page>

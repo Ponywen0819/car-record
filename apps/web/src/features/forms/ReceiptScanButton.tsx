@@ -1,4 +1,5 @@
 import { useRef, useState } from 'react';
+import { Button } from '@ponywen0819/ui-kit';
 import { SCAN_MESSAGES } from './receiptScan';
 
 export type ScanOutcome = { ok: true; message: string } | { ok: false; message: string };
@@ -34,14 +35,12 @@ export function ReceiptScanButton(props: ReceiptScanButtonProps) {
   return (
     <div className="field">
       <div className="button-row">
-        <button
-          type="button"
-          className="plain-button pressable"
+        <Button
           disabled={scanning}
           onClick={() => inputRef.current?.click()}
         >
           {scanning ? '讀取中…' : '掃描發票'}
-        </button>
+        </Button>
       </div>
       <input
         ref={inputRef}

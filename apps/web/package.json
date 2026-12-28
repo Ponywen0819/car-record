@@ -14,7 +14,7 @@
   },
   "dependencies": {
     "@car-record/shared": "workspace:*",
-    "@ponywen0819/ui-kit": "https://github.com/Ponywen0819/ui-kit/releases/download/v0.5.0/ponywen0819-ui-kit-0.5.0.tgz",
+    "@ponywen0819/ui-kit": "https://github.com/Ponywen0819/ui-kit/releases/download/v0.6.0/ponywen0819-ui-kit-0.6.0.tgz",
     "chart.js": "^4.6.1",
     "dexie": "^4.4.7",
     "dexie-react-hooks": "^4.4.0",

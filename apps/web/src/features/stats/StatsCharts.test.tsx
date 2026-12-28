@@ -8,7 +8,7 @@ import StatsCharts from './StatsCharts';
 vi.mock('react-chartjs-2', async () => {
   const React = await import('react');
   const stub = () => React.createElement('div', { 'data-chart': 'stub' });
-  return { Line: stub, Bar: stub, Doughnut: stub };
+  return { Line: stub, Bar: stub };
 });
 
 const stats: StatsResult = {
@@ -37,8 +37,14 @@ describe('StatsCharts', () => {
     expect(charts.map((c) => c.getAttribute('aria-label'))).toEqual([
       '油耗趨勢圖',
       '每月花費圖',
-      '花費分布圖',
       '每月行駛距離圖',
     ]);
+  });
+
+  it('lists cost shares as a table', () => {
+    render(<StatsCharts stats={stats} fuelType="gasoline" />);
+    const row = screen.getByRole('row', { name: /油錢/ });
+    expect(row).toHaveTextContent('600');
+    expect(row).toHaveTextContent('60%');
   });
 });

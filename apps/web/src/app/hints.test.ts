@@ -10,9 +10,9 @@ describe('hint', () => {
   });
 
   it('describes mouse / keyboard use on desktop', () => {
-    expect(hint('records', true)).toBe('點一下編輯 · 滑鼠移到列上可複製、刪除 · 右鍵更多');
-    expect(hint('recordsEmpty', true)).toBe('還沒有紀錄。點左側「＋ 新增紀錄」，或按 N 直接記加油。');
-    expect(hint('reminders', true)).toBe('滑鼠移到列上可完成、延後 · 點一下或右鍵：更多動作');
+    expect(hint('records', true)).toBe('點一下編輯 · 右鍵更多');
+    expect(hint('recordsEmpty', true)).toBe('還沒有紀錄。點右上角「新增紀錄」，或按 N 直接記加油。');
+    expect(hint('reminders', true)).toBe('點一下或右鍵：更多動作');
     expect(hint('stats', true)).toBe('滑鼠移到圖表上看數值');
   });
 });
