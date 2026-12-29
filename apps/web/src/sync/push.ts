@@ -1,4 +1,4 @@
-import { PUSH_MAX_MUTATIONS, pushResponseSchema, TABLES, type PushResult, type TableName } from '@car-record/shared';
+import { PUSH_MAX_MUTATIONS, pushResponseSchema, TABLES, type AnyRecord, type PushResult, type TableName } from '@car-record/shared';
 import type { CarDB, OutboxEntry } from '../db/db';
 import { SyncFailure, type SyncRequest } from './transport';
 
@@ -13,11 +13,15 @@ export function recordTables(db: CarDB) {
   return TABLES.map((table) => db.tableFor(table));
 }
 
+const isSuperseded = (cached: AnyRecord | undefined, entry: OutboxEntry): boolean =>
+  cached !== undefined && cached.updatedAt > entry.record.updatedAt;
+
 export async function hasLocalIntent(db: CarDB, table: TableName, recordId: string): Promise<boolean> {
+  const cached = await db.tableFor(table).get(recordId);
   const count = await db.outbox
     .where('recordId')
     .equals(recordId)
-    .filter((e) => e.table === table)
+    .filter((e) => e.table === table && !(e.status === 'failed' && isSuperseded(cached, e)))
     .count();
   return count > 0;
 }
@@ -136,7 +140,7 @@ async function partitionFailed(db: CarDB) {
   const retry: number[] = [];
   for (const e of failed) {
     const cached = await db.tableFor(e.table).get(e.recordId);
-    if (cached && cached.updatedAt > e.record.updatedAt) stale.push(e.seq!);
+    if (isSuperseded(cached, e)) stale.push(e.seq!);
     else retry.push(e.seq!);
   }
   return { stale, retry };

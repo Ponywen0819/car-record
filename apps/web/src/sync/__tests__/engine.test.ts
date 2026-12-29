@@ -429,6 +429,33 @@ describe('pull', () => {
     expect((await db.outbox.toArray())[0]?.status).toBe('failed');
   });
 
+  it('a superseded failed entry left by v0.4.0 and older does not block remote changes', async () => {
+    const { db, server, engine } = setup();
+    const v = await saveRecord(db, 'vehicles', vehicleDraft({ name: 'rejected' }), 1);
+    server.rejectMutation = () => 'nope';
+    await engine.syncNow();
+    await db.vehicles.update(v.id, { name: 'fixed later', updatedAt: 2 });
+    server.seed('vehicles', { ...v, name: 'theirs', updatedAt: 5 });
+    await engine.syncNow();
+    expect((await db.vehicles.get(v.id))?.name).toBe('theirs');
+    server.rejectMutation = null;
+    await engine.retryFailed();
+    expect(server.get('vehicles', v.id)).toMatchObject({ name: 'theirs' });
+    expect(await db.outbox.count()).toBe(0);
+  });
+
+  it('keeps the local version while the later edit has also failed', async () => {
+    const { db, server, engine } = setup();
+    const v = await saveRecord(db, 'vehicles', vehicleDraft({ name: 'first' }), 1);
+    server.rejectMutation = () => 'nope';
+    await engine.syncNow();
+    await saveRecord(db, 'vehicles', { ...v, name: 'second' }, 2);
+    await engine.syncNow();
+    server.seed('vehicles', { ...v, name: 'theirs', updatedAt: 5 });
+    await engine.syncNow();
+    expect((await db.vehicles.get(v.id))?.name).toBe('second');
+  });
+
   it('overwrites the cache with remote changes otherwise', async () => {
     const { db, server, engine } = setup();
     const v = await saveRecord(db, 'vehicles', vehicleDraft({ name: 'base' }), 1);
