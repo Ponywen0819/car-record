@@ -46,7 +46,7 @@ describe('completeDeadline', () => {
     const d = deadline({ dueDate: '2026-12-10', repeatEveryMonths: 12, updatedAt: 7 });
     const next = completeDeadline(d, today)!;
     expect(next).toEqual({ ...d, dueDate: '2027-12-10' });
-    expect(d.dueDate).toBe('2026-12-10'); // not mutated
+    expect(d.dueDate).toBe('2026-12-10');
   });
 
   it('rolls forward when completed on the due date', () => {
@@ -63,7 +63,6 @@ describe('completeDeadline', () => {
   });
 
   it('clamps to month end without drifting', () => {
-    // 01-31 → 02-28 → 03-31 → 04-30 (computed from the original date, not chained)
     expect(completeDeadline(deadline({ dueDate: '2026-01-31', repeatEveryMonths: 1 }), '2026-04-15')!.dueDate).toBe(
       '2026-04-30',
     );

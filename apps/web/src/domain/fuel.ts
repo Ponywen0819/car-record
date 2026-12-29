@@ -3,31 +3,21 @@ import { compareISO } from './dates';
 import { alive, roundTo } from './util';
 
 export interface FuelEconomyPoint {
-  /** The full-tank record that closes this interval. */
   recordId: string;
   date: string;
   odometer: number;
   distanceKm: number;
-  /** Fuel added since the previous full tank (including partial fills in between). */
   amount: number;
-  /** km per litre (or km per kWh). */
   kmPerUnit: number;
-  /** Sum of costs in the interval, if every fill in it had a cost. */
   cost?: number;
 }
 
-/** Cost of one fill: explicit cost, else amount * unitPrice, else undefined. */
 export function fuelCost(f: FuelRecord): number | undefined {
   if (f.cost !== undefined) return f.cost;
   if (f.unitPrice !== undefined) return f.amount * f.unitPrice;
   return undefined;
 }
 
-/**
- * Full-to-full economy, oldest first. Partial fills accumulate into the next full fill.
- * Records are ordered by odometer (then date, createdAt); fills before the first full fill are
- * ignored; an interval with distance <= 0 is skipped and the closing fill becomes the new baseline.
- */
 export function computeFuelEconomy(records: FuelRecord[]): FuelEconomyPoint[] {
   const sorted = alive(records).sort(
     (a, b) => a.odometer - b.odometer || compareISO(a.date, b.date) || a.createdAt - b.createdAt,
@@ -67,7 +57,6 @@ export function computeFuelEconomy(records: FuelRecord[]): FuelEconomyPoint[] {
   return points;
 }
 
-/** Total distance / total amount over the last `lastN` points (all if omitted). null if none. */
 export function averageEconomy(points: FuelEconomyPoint[], lastN?: number): number | null {
   const slice = lastN === undefined ? points : lastN > 0 ? points.slice(-lastN) : [];
   let distance = 0;
@@ -79,10 +68,6 @@ export function averageEconomy(points: FuelEconomyPoint[], lastN?: number): numb
   return amount > 0 ? distance / amount : null;
 }
 
-/**
- * Latest point worse than the average of the previous points by more than `threshold`
- * (default 0.15). Needs >= 3 previous points. null when no anomaly.
- */
 export function detectEconomyAnomaly(
   points: FuelEconomyPoint[],
   threshold = 0.15,
@@ -103,11 +88,6 @@ export interface PriceInput {
 
 const given = (n: number | undefined): n is number => n !== undefined && Number.isFinite(n) && n > 0;
 
-/**
- * When exactly two of amount / unitPrice / total are given (> 0), fill the third.
- * Rounding: total → integer, unitPrice → 1 decimal, amount → 2 decimals.
- * Otherwise return the input unchanged.
- */
 export function solvePrice(input: PriceInput): PriceInput {
   const { amount, unitPrice, total } = input;
   const a = given(amount);

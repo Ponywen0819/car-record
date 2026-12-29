@@ -3,9 +3,9 @@ import { DEADLINE_KINDS, type Deadline, type DeadlineKind, type Vehicle } from '
 import { saveRecord, type Draft } from '../../db/repository';
 import type { CarDB } from '../../db/db';
 import { compact, formatInputNumber, isBlank } from '../../lib/format';
-import { isValidISODate, readNumber, trimOrUndefined, useFormState, useSaving, type SubmitResult } from '../forms/formKit';
+import { isValidISODate, readNumber, trimOrUndefined, useFormState, useSaving, WHOLE_MONTHS_RULE, type SubmitResult } from '../forms/formKit';
 
-export interface DeadlineFormValues {
+interface DeadlineFormValues {
   kind: DeadlineKind;
   label: string;
   dueDate: string;
@@ -14,14 +14,14 @@ export interface DeadlineFormValues {
   note: string;
 }
 
-export interface UseDeadlineFormOptions {
+interface UseDeadlineFormOptions {
   db: CarDB;
   vehicle: Vehicle;
   record?: Deadline;
   now?: () => number;
 }
 
-export const deadlineKindLabel = (kind: DeadlineKind): string =>
+const deadlineKindLabel = (kind: DeadlineKind): string =>
   DEADLINE_KINDS.find((k) => k.key === kind)?.label ?? kind;
 
 function initialValues(r?: Deadline): DeadlineFormValues {
@@ -68,11 +68,7 @@ export function useDeadlineForm(o: UseDeadlineFormOptions) {
       integer: true,
       invalid: '請輸入整數天數',
     });
-    const repeatEveryMonths = readNumber(values.repeatEveryMonths, 'repeatEveryMonths', errors, {
-      integer: true,
-      positive: '請輸入整數月數',
-      invalid: '請輸入整數月數',
-    });
+    const repeatEveryMonths = readNumber(values.repeatEveryMonths, 'repeatEveryMonths', errors, WHOLE_MONTHS_RULE);
     setErrors(errors);
     if (Object.keys(errors).length > 0 || remindDaysBefore === undefined) return { ok: false, reason: 'invalid' };
 

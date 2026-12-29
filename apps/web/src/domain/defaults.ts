@@ -8,7 +8,6 @@ import {
 import { compareISO } from './dates';
 import { alive } from './util';
 
-/** Reminder rules for a new vehicle from DEFAULT_REMINDER_ITEM_KEYS, filtered by fuel type. */
 export function defaultReminderRules(vehicle: Vehicle, now: number): ReminderRule[] {
   const applicable = maintenanceItemsFor(vehicle.fuelType);
   const rules: ReminderRule[] = [];
@@ -33,7 +32,6 @@ export function defaultReminderRules(vehicle: Vehicle, now: number): ReminderRul
 
 const isEmpty = (v: unknown) => v === undefined || v === null || (typeof v === 'string' && v.trim() === '');
 
-/** Most recent (by date, then updatedAt) non-empty value of `key`, or undefined. */
 export function lastValue<T extends { date: string; updatedAt: number; deletedAt?: number }, K extends keyof T>(
   records: T[],
   key: K,

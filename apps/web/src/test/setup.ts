@@ -1,6 +1,3 @@
-// Global test setup for the web app.
-// - fake-indexeddb gives Dexie a real IndexedDB implementation under jsdom.
-// - jest-dom adds DOM matchers (toBeInTheDocument, ...).
 import 'fake-indexeddb/auto';
 import '@testing-library/jest-dom/vitest';
 import { afterEach } from 'vitest';
@@ -10,7 +7,6 @@ afterEach(() => {
   cleanup();
 });
 
-// jsdom lacks matchMedia, which useMediaQuery queries.
 // (Tests marked `@vitest-environment node` have no window at all.)
 if (typeof window !== 'undefined' && !window.matchMedia) {
   window.matchMedia = (query: string) =>

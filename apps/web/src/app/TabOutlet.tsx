@@ -1,16 +1,14 @@
 import { useLayoutEffect, useRef, type ReactNode } from 'react';
 import { Redirect, Route, Switch, useLocation } from 'react-router-dom';
 
-export interface TabDef {
+interface TabDef {
   path: string;
   render: () => ReactNode;
 }
 
-export interface TabOutletProps {
+interface TabOutletProps {
   tabs: readonly TabDef[];
-  /** Non-tab routes rendered when no tab matches the current pathname. */
   children?: ReactNode;
-  /** When set, a pathname matching no tab and no child route redirects here instead of rendering blank. */
   redirectUnknownTo?: string;
 }
 
@@ -18,10 +16,6 @@ function normalizePath(p: string): string {
   return p.length > 1 ? p.replace(/\/+$/, '') : p;
 }
 
-/**
- * Keeps visited tabs mounted and hidden when inactive so scroll position and local state
- * survive tab switches. Non-tab routes render via <Switch> while all tabs stay hidden.
- */
 export function TabOutlet(props: TabOutletProps) {
   const { pathname } = useLocation();
   const normalized = normalizePath(pathname);
@@ -31,8 +25,6 @@ export function TabOutlet(props: TabOutletProps) {
   const activeTab = props.tabs.find((t) => t.path === normalized);
   if (activeTab) visited.current.add(activeTab.path);
 
-  // display: none (from `hidden`) resets scrollTop of inner scroll containers in Safari/Chromium.
-  // Restore the saved scrollTop whenever a tab becomes active again.
   useLayoutEffect(() => {
     if (!activeTab) return;
     const saved = scrollTops.current.get(activeTab.path);

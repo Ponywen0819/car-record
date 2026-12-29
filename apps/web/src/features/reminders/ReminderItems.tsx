@@ -23,10 +23,6 @@ function snoozeText(s: ReminderStatus, currentOdometer: number | null): string {
   return [by.km ? `+${by.km} km` : '', by.days ? `+${by.days} 天` : ''].filter(Boolean).join(' / ');
 }
 
-/**
- * Reminder row: swipe right = done (opens the maintenance form with the item preselected),
- * swipe left = snooze. Tap / long-press opens the same actions as a menu.
- */
 export function ReminderItem(props: { status: ReminderStatus }) {
   const s = props.status;
   const { db } = useServices();
@@ -97,7 +93,6 @@ export function ReminderItem(props: { status: ReminderStatus }) {
   );
 }
 
-/** Deadline row: swipe right = done (rolls forward or removes, with undo); tap = menu. */
 export function DeadlineItem(props: { status: DeadlineStatus }) {
   const d = props.status;
   const { db } = useServices();

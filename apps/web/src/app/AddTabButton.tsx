@@ -3,7 +3,6 @@ import { useFormSheet } from './FormSheet';
 import { useLongPress } from '../hooks/useLongPress';
 import { useVehicleContext } from './vehicleContext';
 
-/** Centre ➕ in the tab bar (SPEC §5.2): tap → 加油／保養／費用, long-press → 加油 directly. */
 export function AddTabButton() {
   const sheet = useFormSheet();
   const { vehicle } = useVehicleContext();

@@ -7,11 +7,7 @@ import { useVehicleData, useVehicles, type VehicleData } from '../hooks/useVehic
 import { useToday } from '../hooks/useToday';
 import { deriveVehicleState, type VehicleState } from '../features/dashboard/dashboardModel';
 
-// ---------------------------------------------------------------------------
-// Vehicle selection (available as soon as the vehicle list is loaded)
-// ---------------------------------------------------------------------------
-
-export interface VehicleSelection {
+interface VehicleSelection {
   vehicles: Vehicle[];
   current: Vehicle | undefined;
   setCurrentId: (id: string) => void;
@@ -25,7 +21,6 @@ export function useVehicleSelection(): VehicleSelection {
   return v;
 }
 
-/** Renders `loading` until the vehicle list is available. */
 export function VehicleSelectionProvider(props: { children: ReactNode; loading: ReactNode }) {
   const { db } = useServices();
   const vehicles = useVehicles(db);
@@ -42,11 +37,7 @@ export function VehicleSelectionProvider(props: { children: ReactNode; loading: 
   return <SelectionContext.Provider value={value}>{props.children}</SelectionContext.Provider>;
 }
 
-// ---------------------------------------------------------------------------
-// Current vehicle data + derived state
-// ---------------------------------------------------------------------------
-
-export interface VehicleContextValue {
+interface VehicleContextValue {
   vehicle: Vehicle;
   data: VehicleData;
   state: VehicleState;
@@ -64,8 +55,6 @@ export function useVehicleContext(): VehicleContextValue {
 export function VehicleStateProvider(props: { vehicleId: string; children: ReactNode; loading: ReactNode }) {
   const { db } = useServices();
   const loaded = useVehicleData(db, props.vehicleId);
-  // While switching vehicles (or right after deleting one) keep showing the previous data
-  // instead of unmounting the router.
   const last = useRef<VehicleData | null>(null);
   if (loaded) last.current = loaded;
   const data = loaded ?? last.current;

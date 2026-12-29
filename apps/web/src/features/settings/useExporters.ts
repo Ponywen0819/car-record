@@ -8,7 +8,6 @@ import { useNotify } from '../../app/useNotify';
 import { errorMessage } from '../forms/formKit';
 import {
   CSV_COLUMNS,
-  TABLE_LABELS,
   buildCalendarEvents,
   csvRows,
   exportFileName,
@@ -19,12 +18,47 @@ import {
 
 export type CsvTable = keyof typeof CSV_COLUMNS;
 
-/** Export / import actions shared by Settings and the reminders page. */
+function useImportBackup() {
+  const { db } = useServices();
+  const notify = useNotify();
+  const confirm = useConfirm();
+
+  return useCallback(
+    async (file: File) => {
+      let snapshot;
+      try {
+        snapshot = parseSnapshot(await file.text());
+      } catch (e) {
+        notify.toast(`無法讀取備份檔：${errorMessage(e)}`, 'danger');
+        return;
+      }
+      const summary = summarizeTables(snapshot.tables);
+      if (summary.total === 0) {
+        notify.toast('備份檔沒有任何資料', 'warning');
+        return;
+      }
+      const ok = await confirm({
+        title: '匯入備份？',
+        message: `${summary.text}，共 ${summary.total} 筆（匯出於 ${snapshot.exportedAt.slice(0, 10)}）。相同 ID 的資料會被覆蓋，並同步到 server。`,
+        confirmText: '匯入',
+      });
+      if (ok) {
+        try {
+          const n = await importRecords(db, snapshot.tables);
+          notify.toast(`已匯入 ${n} 筆資料`, 'success');
+        } catch (e) {
+          notify.toast(`匯入失敗：${errorMessage(e)}`, 'danger');
+        }
+      }
+    },
+    [db, notify, confirm],
+  );
+}
+
 export function useExporters() {
   const { db } = useServices();
   const { vehicle, state, today } = useVehicleContext();
   const notify = useNotify();
-  const confirm = useConfirm();
 
   const deliver = useCallback(
     async (file: File) => {
@@ -83,37 +117,7 @@ export function useExporters() {
     [vehicle, state, today, deliver, guarded, notify],
   );
 
-  /** Parse first, confirm with a summary, then import through the outbox. */
-  const importJson = useCallback(
-    async (file: File) => {
-      let snapshot;
-      try {
-        snapshot = parseSnapshot(await file.text());
-      } catch (e) {
-        notify.toast(`無法讀取備份檔：${errorMessage(e)}`, 'danger');
-        return;
-      }
-      const summary = summarizeTables(snapshot.tables);
-      if (summary.total === 0) {
-        notify.toast('備份檔沒有任何資料', 'warning');
-        return;
-      }
-      const ok = await confirm({
-        title: '匯入備份？',
-        message: `${summary.text}，共 ${summary.total} 筆（匯出於 ${snapshot.exportedAt.slice(0, 10)}）。相同 ID 的資料會被覆蓋，並同步到 server。`,
-        confirmText: '匯入',
-      });
-      if (ok) {
-        try {
-          const n = await importRecords(db, snapshot.tables);
-          notify.toast(`已匯入 ${n} 筆資料`, 'success');
-        } catch (e) {
-          notify.toast(`匯入失敗：${errorMessage(e)}`, 'danger');
-        }
-      }
-    },
-    [db, notify, confirm],
-  );
+  const importJson = useImportBackup();
 
-  return { exportJson, exportCsv, exportIcs, importJson, tableLabels: TABLE_LABELS };
+  return { exportJson, exportCsv, exportIcs, importJson };
 }

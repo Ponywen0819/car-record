@@ -1,4 +1,3 @@
-/** Gesture hints: touch wording on the phone, mouse / keyboard wording on desktop. */
 const HINTS = {
   records: {
     touch: '左滑刪除 · 右滑複製 · 長按更多',
@@ -18,7 +17,7 @@ const HINTS = {
   },
 } as const;
 
-export type HintKey = keyof typeof HINTS;
+type HintKey = keyof typeof HINTS;
 
 export function hint(key: HintKey, desktop: boolean): string {
   return HINTS[key][desktop ? 'desktop' : 'touch'];

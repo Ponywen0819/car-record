@@ -19,7 +19,6 @@ interface SwGlobal extends EventTarget {
 }
 
 const sw = self as unknown as SwGlobal;
-// Keep literal `self.__WB_MANIFEST` so workbox-build injectManifest finds the injection point.
 const manifest = (self as unknown as SwGlobal).__WB_MANIFEST ?? [];
 
 const handler = createSwHandler(manifest, {

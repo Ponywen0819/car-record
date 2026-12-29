@@ -14,7 +14,7 @@ import {
   type SubmitResult,
 } from '../forms/formKit';
 
-export interface VehicleFormValues {
+interface VehicleFormValues {
   name: string;
   plate: string;
   brand: string;
@@ -27,7 +27,7 @@ export interface VehicleFormValues {
   purchasePrice: string;
 }
 
-export interface UseVehicleFormOptions {
+interface UseVehicleFormOptions {
   db: CarDB;
   record?: Vehicle;
   now?: () => number;
@@ -48,7 +48,6 @@ function initialValues(r?: Vehicle): VehicleFormValues {
   };
 }
 
-/** Vehicle create/edit. Creating also creates the default reminder rules (SPEC §2.5). */
 export function useVehicleForm(o: UseVehicleFormOptions) {
   const form = useFormState(() => initialValues(o.record));
   const { values, setErrors } = form;

@@ -1,10 +1,5 @@
 name: Test & publish image
 
-# All jobs run on the self-hosted runner at home (labels: self-hosted, docker).
-# The runner needs access to a Docker daemon for the image job
-# (e.g. /var/run/docker.sock mounted into the runner container).
-
-# Git flow (see CLAUDE.md): develop = integration, main = releases (always tagged vX.Y.Z).
 on:
   push:
     branches: [main, develop]
@@ -19,7 +14,6 @@ concurrency:
 
 jobs:
   test:
-    # Public repo: never run pull requests from forks on the home runner.
     if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
     runs-on: [self-hosted, docker]
     permissions:
@@ -35,12 +29,8 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm typecheck
-      # All tests; server + integration tests use PGlite (in-process Postgres).
       - run: pnpm test
 
-      # Server + integration tests again, against a real Postgres through the pg driver.
-      # The runner itself is a container (Dokploy) talking to the host's Docker daemon, so the
-      # database container joins the runner's network namespace and listens on its 127.0.0.1.
       - name: Start Postgres
         id: pg
         run: |
@@ -65,8 +55,6 @@ jobs:
 
   image:
     needs: test
-    # Images are published only from main (:latest, :sha-xxx) and version tags (:X.Y.Z).
-    # develop and pull requests only run the tests.
     if: github.event_name != 'pull_request' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v'))
     runs-on: [self-hosted, docker]
     permissions:
@@ -103,7 +91,6 @@ jobs:
         with:
           context: .
           file: deploy/Dockerfile
-          # raspi (the deploy host) is arm64; amd64 kept for x64 machines. Only the runtime stage runs under QEMU (the build stage uses $BUILDPLATFORM).
           platforms: linux/amd64,linux/arm64
           push: true
           tags: ${{ steps.meta.outputs.tags }}
@@ -111,7 +98,6 @@ jobs:
           cache-from: type=gha
           cache-to: type=gha,mode=max
 
-  # Deploy to the home host over SSH once the vX.Y.Z tag image is pushed.
   deploy:
     needs: image
     if: startsWith(github.ref, 'refs/tags/v')

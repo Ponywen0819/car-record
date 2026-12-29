@@ -5,7 +5,6 @@ export interface MaintenanceItemDef {
   label: string;
   defaultEveryKm?: number;
   defaultEveryMonths?: number;
-  /** Fuel types this item does not apply to. */
   notFor?: FuelType[];
 }
 
@@ -27,7 +26,6 @@ export const MAINTENANCE_ITEMS: readonly MaintenanceItemDef[] = [
   { key: 'other', label: '其他' },
 ];
 
-/** Reminder rules created for a new vehicle (SPEC §2.5). */
 export const DEFAULT_REMINDER_ITEM_KEYS = [
   'engine_oil', 'oil_filter', 'air_filter', 'cabin_filter', 'brake_fluid', 'tire_rotation', 'battery',
 ] as const;

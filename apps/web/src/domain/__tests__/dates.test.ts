@@ -39,7 +39,6 @@ describe('daysBetween', () => {
   });
 
   it('is DST-safe (US spring forward / fall back, EU)', () => {
-    // America/New_York: 2026-03-08 spring forward, 2026-11-01 fall back.
     expect(daysBetween('2026-03-07', '2026-03-09')).toBe(2);
     expect(daysBetween('2026-03-08', '2026-03-09')).toBe(1);
     expect(daysBetween('2026-10-31', '2026-11-02')).toBe(2);

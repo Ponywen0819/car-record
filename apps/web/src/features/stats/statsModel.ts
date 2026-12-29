@@ -24,7 +24,6 @@ export interface StatsResult {
   economy: FuelEconomyPoint[];
   averageEconomy: number | null;
   monthlyCosts: MonthlyCost[];
-  /** Category keys present in the period, for stacking (sorted by total desc). */
   categories: { category: string; label: string; total: number }[];
   totalCost: number;
   costPerKm: number | null;
@@ -71,14 +70,12 @@ export function buildStats(data: VehicleData, today: string, period: StatsPeriod
   };
 }
 
-/** A deliberate horizontal swipe: ≥ minDistance px and clearly more horizontal than vertical. */
 export function swipeDirection(dx: number, dy: number, minDistance = 50): 'left' | 'right' | null {
   if (Math.abs(dx) < minDistance) return null;
   if (Math.abs(dx) < Math.abs(dy) * 1.5) return null;
   return dx < 0 ? 'left' : 'right';
 }
 
-/** Stable colours per category (work on light and dark backgrounds). */
 export const CATEGORY_COLORS: Record<string, string> = {
   fuel: '#1f6feb',
   maintenance: '#f59f00',

@@ -2,7 +2,6 @@ import { describe, expect, it, vi } from 'vitest';
 import { scanReceipt } from './receiptScan';
 
 const utf8 = (s: string) => new TextEncoder().encode(s);
-// total 0x726 = 1830
 const HEADER = 'MK13572468' + '1141120' + 'Z9z9' + '00000000' + '00000726' + '00000000' + '24681357' + 'abcdefghijklmnopqrstuv==';
 const photo = new Blob(['jpeg'], { type: 'image/jpeg' });
 

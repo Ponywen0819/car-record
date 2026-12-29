@@ -46,7 +46,6 @@ describe('useVehicleData', () => {
   it('is null for an unknown / missing vehicle', async () => {
     await seed();
     const { result } = renderHook(() => useVehicleData(db, undefined));
-    // undefined while loading, then null
     await waitFor(() => expect(result.current).toBeNull());
   });
 });

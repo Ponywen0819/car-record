@@ -1,7 +1,3 @@
-/**
- * UI view-models wired to the REAL domain, repository and Dexie (fake-indexeddb): checks that
- * the drafts the forms build pass the shared zod schemas and land in the cache + outbox.
- */
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { act, renderHook } from '@testing-library/react';
 import type { Vehicle } from '@car-record/shared';

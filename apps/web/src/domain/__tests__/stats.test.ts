@@ -17,17 +17,17 @@ describe('collectCosts', () => {
     const entries = collectCosts({
       fuel: [
         fuel({ date: '2026-01-01', odometer: 1, cost: 1200 }),
-        fuel({ date: '2026-01-02', odometer: 2, amount: 40, unitPrice: 30 }), // 1200 derived
-        fuel({ date: '2026-01-03', odometer: 3 }), // no cost info
+        fuel({ date: '2026-01-02', odometer: 2, amount: 40, unitPrice: 30 }),
+        fuel({ date: '2026-01-03', odometer: 3 }),
         fuel({ date: '2026-01-04', odometer: 4, cost: 0 }),
         fuel({ date: '2026-01-05', odometer: 5, cost: 999, deletedAt: 1 }),
-        fuel({ date: '2026-01-06', odometer: 6, cost: 500, unitPrice: 1 }), // cost wins
+        fuel({ date: '2026-01-06', odometer: 6, cost: 500, unitPrice: 1 }),
       ],
       maintenance: [
         maint({ date: '2026-02-01', odometer: 10, cost: 3000 }),
         maint({ date: '2026-02-02', odometer: 11, items: [{ itemKey: 'engine_oil', cost: 800 }, { itemKey: 'oil_filter', cost: 200 }, { itemKey: 'wipers' }] }),
-        maint({ date: '2026-02-03', odometer: 12, cost: 1500, items: [{ itemKey: 'engine_oil', cost: 800 }] }), // record cost wins
-        maint({ date: '2026-02-04', odometer: 13 }), // no cost
+        maint({ date: '2026-02-03', odometer: 12, cost: 1500, items: [{ itemKey: 'engine_oil', cost: 800 }] }),
+        maint({ date: '2026-02-04', odometer: 13 }),
         maint({ date: '2026-02-05', odometer: 14, cost: 9, deletedAt: 1 }),
       ],
       expenses: [
@@ -76,7 +76,7 @@ describe('costByCategory', () => {
   it('totals per category sorted desc', () => {
     expect(costByCategory(entries)).toEqual([
       { category: 'tax', total: 4800 },
-      { category: 'fuel', total: 3000 }, // ties broken by category name
+      { category: 'fuel', total: 3000 },
       { category: 'maintenance', total: 3000 },
       { category: 'parking', total: 60 },
     ]);
@@ -101,7 +101,6 @@ describe('costPerKm', () => {
   });
 
   it('restricts entries and readings to the range', () => {
-    // costs 2026-01-01..2026-03-31: 1000+1100+3000+4800+900 = 10800; km 13000-10000 = 3000
     expect(costPerKm(entries, readings, { from: '2026-01-01', to: '2026-03-31' })).toBeCloseTo(3.6);
   });
 
@@ -118,7 +117,6 @@ describe('costPerKm', () => {
 
 describe('monthlyDistance', () => {
   it('splits an interval across months by days', () => {
-    // 2026-01-16 → 2026-03-16 is 59 days: Jan 16, Feb 28, Mar 15
     const res = monthlyDistance([r('2026-01-16', 10000), r('2026-03-16', 13000)], [
       '2025-12',
       '2026-01',
@@ -166,7 +164,6 @@ describe('monthlyDistance', () => {
 
   it('spans a DST change without losing km', () => {
     const res = monthlyDistance([r('2026-02-25', 0), r('2026-03-15', 1800)], ['2026-02', '2026-03']);
-    // 18 days: Feb 4 days (25,26,27,28), Mar 14 days
     expect(res[0]!.km).toBeCloseTo(400);
     expect(res[1]!.km).toBeCloseTo(1400);
   });

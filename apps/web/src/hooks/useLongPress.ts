@@ -1,12 +1,12 @@
 import { useCallback, useEffect, useRef, type FocusEvent, type MouseEvent, type PointerEvent } from 'react';
 
-export interface LongPressOptions {
+interface LongPressOptions {
   delay?: number;
   moveTolerance?: number;
   onClick?: (e: MouseEvent) => void;
 }
 
-export interface LongPressHandlers {
+interface LongPressHandlers {
   onPointerDown: (e: PointerEvent) => void;
   onPointerMove: (e: PointerEvent) => void;
   onPointerUp: () => void;
@@ -17,11 +17,6 @@ export interface LongPressHandlers {
   onContextMenu: (e: MouseEvent) => void;
 }
 
-/**
- * Pointer-based long-press; iOS callout / desktop right-click (contextmenu) also triggers it.
- * Unlike a raw flag that stays latched after right-click or modal focus return, desktop
- * right-click never suppresses the next click, and restoring focus clears any stale latch.
- */
 export function useLongPress(onLongPress: () => void, options: LongPressOptions = {}): LongPressHandlers {
   const { delay = 500, moveTolerance = 10, onClick } = options;
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -83,7 +78,6 @@ export function useLongPress(onLongPress: () => void, options: LongPressOptions 
     onContextMenu: (e) => {
       e.preventDefault();
       if (fired.current) return;
-      // Only suppress a trailing click if a primary pointer press is in progress (iOS touch hold).
       fire(start.current !== null);
     },
   };

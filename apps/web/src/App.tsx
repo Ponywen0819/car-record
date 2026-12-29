@@ -69,10 +69,6 @@ function MainTabBar() {
   );
 }
 
-/**
- * Phone: the bottom tab bar. Desktop (≥ 992px): top navigation + the same tab outlet;
- * AppFrame keeps the main slot mounted across width changes.
- */
 function Shell() {
   const desktop = useIsDesktop();
   useKeyboardShortcuts();
@@ -106,8 +102,6 @@ function Main(props: { initialAdd: AddKind | null }) {
     if (!current) updateAppBadge(0);
   }, [current]);
 
-  // No local vehicle yet: the first-run gate waits for the first sync, or offers a
-  // way out, instead of inviting a possibly-duplicate vehicle right away.
   if (!current) return <FirstRunGate />;
   return (
     <VehicleStateProvider vehicleId={current.id} loading={<Splash />}>

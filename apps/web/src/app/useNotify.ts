@@ -3,7 +3,6 @@ import { useToast } from '@ponywen0819/ui-kit';
 import type { Undoable } from '../features/dashboard/undoableActions';
 import { errorMessage } from '../features/forms/formKit';
 
-/** Lightweight toasts (SPEC §5.5) and undo toasts (SPEC §5.2: undo instead of confirm). */
 export function useNotify() {
   const showToast = useToast();
 
@@ -36,7 +35,6 @@ export function useNotify() {
     [showToast, toast],
   );
 
-  /** Run an undoable action and show its toast; errors become an error toast. */
   const runUndoable = useCallback(
     async (action: () => Promise<Undoable>) => {
       try {

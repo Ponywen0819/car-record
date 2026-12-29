@@ -1,4 +1,3 @@
-/* Global styles (SPEC §5.5). Safe-area padding is handled by @ponywen0819/ui-kit tokens. */
 
 html,
 body {
@@ -7,29 +6,24 @@ body {
 }
 
 * {
-  /* No 300 ms double-tap delay. */
   touch-action: manipulation;
   -webkit-tap-highlight-color: transparent;
 }
 
-/* Allow dragging the bottom-sheet header without browser vertical pan cancelling the pointer. */
 .ui-sheet [data-sheet-drag] {
   touch-action: none;
 }
 
-/* FormLayout's .save-bar owns bottom safe-area padding inside sheets so it isn't doubled. */
 .ui-sheet .ui-sheet-body {
   padding-bottom: 0;
 }
 
-/* iOS zooms the page when focusing inputs smaller than 16px. */
 input,
 textarea,
 select {
   font-size: max(16px, 1rem);
 }
 
-/* Press feedback instead of haptics (no Vibration API on iOS). */
 .pressable {
   transition: transform 80ms ease-out, opacity 80ms ease-out;
 }
@@ -38,14 +32,12 @@ select {
   opacity: 0.85;
 }
 
-/* Long-press targets: no iOS callout / text selection. */
 .no-callout {
   -webkit-touch-callout: none;
   -webkit-user-select: none;
   user-select: none;
 }
 
-/* ---------- layout ---------- */
 
 .app-layout {
   display: grid;
@@ -71,7 +63,6 @@ select {
 }
 
 .sw-update-banner-active + .app-viewport {
-  /* The banner already clears the top safe area for the app below it. */
   --safe-top: 0px;
 }
 
@@ -103,7 +94,6 @@ select {
   padding: 24px 16px;
 }
 
-/* 內容區裡不是列表、小標的東西，左緣跟它們對齊 */
 .block,
 .list-block,
 .empty,
@@ -132,7 +122,6 @@ select {
   color: var(--muted);
 }
 
-/* ---------- home ---------- */
 
 .odo {
   margin: 20px var(--ui-row-x) 0;
@@ -244,17 +233,14 @@ select {
   color: var(--danger);
 }
 
-/* ---------- sync chip ---------- */
 
 .sync-chip {
   border: 0;
   border-radius: 999px;
   padding: 6px 12px;
   font-size: 13px;
-  /* 點下去是「立即同步」，是動作不是純狀態：給接近 44px 的點擊高度 */
   min-height: 40px;
   white-space: nowrap;
-  /* stay clear of the centred title; full text is in Settings → 同步 */
   max-width: 34vw;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -274,7 +260,6 @@ select {
   background: var(--primary-soft);
 }
 
-/* ---------- forms ---------- */
 
 .form-layout {
   display: flex;
@@ -355,7 +340,6 @@ select {
   margin-top: 24px;
 }
 
-/* ---------- records ---------- */
 
 .month-header {
   display: flex;
@@ -367,7 +351,6 @@ select {
   font-weight: 600;
 }
 
-/* ---------- stats ---------- */
 
 .stats-swipe {
   touch-action: pan-y;
@@ -398,13 +381,11 @@ select {
   color: var(--muted);
 }
 
-/* ---------- desktop (≥ 992px; `.ui-frame-wide` is set from DESKTOP_QUERY) ---------- */
 
 .nav-vehicle {
   color: var(--muted);
   font-size: var(--fs-control);
 }
-/* Text, like every other 「新增」 in the app: the header holds no filled buttons. */
 .nav-add {
   border: 0;
   background: none;
@@ -415,7 +396,6 @@ select {
   cursor: pointer;
 }
 
-/* Full-page forms line up with the page header and stay readable. */
 .ui-frame-wide :is(.form-scroll, .save-bar) {
   padding-inline: max(var(--gutter), calc((100% - var(--content-w)) / 2 + var(--gutter)));
 }
@@ -426,19 +406,16 @@ select {
   max-width: 420px;
 }
 
-/* Home: two columns (vehicle + economy | reminders + deadlines). */
 .home-columns {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   gap: 0 48px;
   align-items: start;
 }
-/* 右欄第一個標題跟左欄頂端齊 */
 .home-columns .ui-section-head:first-child {
   margin-top: 20px;
 }
 
-/* Stats: two charts per row. */
 .ui-frame-wide .chart-grid {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
@@ -448,11 +425,10 @@ select {
   height: 260px;
 }
 
-/* Desktop actions on list rows (stand-in for swipes): quiet text buttons, always visible. */
 .row-actions {
   display: flex;
   gap: 2px;
-  margin-inline: 8px -8px; /* 按鈕的內距往外推，字對齊右緣 */
+  margin-inline: 8px -8px;
 }
 .row-action {
   padding: 3px 8px;
@@ -468,20 +444,17 @@ select {
 .row-action.ui-btn-danger:hover {
   color: var(--danger);
 }
-/* Touch screens that are wide (iPad landscape) keep swipes. */
 @media (hover: none) {
   .row-actions {
     display: none;
   }
 }
 
-/* Forms as a centred dialog. */
 .ui-dialog {
   width: min(600px, calc(100vw - 48px));
   height: min(780px, calc(100vh - 64px));
 }
 
-/* Mouse pointers get pointer cursors (no effect on touch screens). */
 @media (hover: hover) and (pointer: fine) {
   .pressable,
   .sync-chip,

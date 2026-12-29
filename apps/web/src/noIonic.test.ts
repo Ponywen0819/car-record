@@ -1,5 +1,4 @@
 // @vitest-environment node
-// Ionic has been replaced by @ponywen0819/ui-kit: nothing may import it again.
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';

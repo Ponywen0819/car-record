@@ -1,17 +1,3 @@
-/**
- * In-memory fake of the sync server (SPEC.md §4.5), exposed as a `fetch`-compatible
- * function so engine tests do not depend on the real server.
- *
- * Protocol:
- *   POST /api/sync/push   { mutations } → { results: [{ mutationId, status, rev?, error? }] }
- *        each mutation validated on its own with mutationSchema; applied ones get the next
- *        global rev (the server overwrites any client rev); repeated mutationIds → 'duplicate'.
- *   GET  /api/sync/pull?since&limit → { changes, cursor, hasMore } (rev > since, rev asc).
- *
- * Switches: `offline` (fetch rejects with TypeError like a browser), `serverError`
- * (respond with that 5xx status), `token` (require `Authorization: Bearer <token>` → 401),
- * `rejectMutation` (force a 'rejected' result).
- */
 import {
   mutationSchema,
   PULL_DEFAULT_LIMIT,
@@ -31,25 +17,16 @@ export interface RecordedRequest {
 
 export interface FakeServer {
   fetch: typeof fetch;
-  /** fetch rejects with TypeError('Failed to fetch'). */
   offline: boolean;
-  /** Process the next N requests normally, then fail them at network level (response lost). */
   dropResponses: number;
-  /** When set, every request answers with this status (e.g. 500, 503). */
   serverError: number | null;
-  /** When set, requests need `Authorization: Bearer <token>`; otherwise 401. */
   token: string | undefined;
-  /** Return an error message to reject a (schema-valid) mutation. */
   rejectMutation: ((m: { mutationId: string; table: TableName; record: AnyRecord }) => string | undefined) | null;
-  /** Current global revision. */
   readonly rev: number;
   requests: RecordedRequest[];
-  /** Latest server copy of each record, keyed by `${table}:${id}`. */
   records: Map<string, { table: TableName; record: AnyRecord }>;
-  /** Every applied mutation in order (for asserting push order). */
   applied: { mutationId: string; table: TableName; record: AnyRecord }[];
   get(table: TableName, id: string): AnyRecord | undefined;
-  /** Apply a change as if another device had pushed it. Returns the new rev. */
   seed(table: TableName, record: AnyRecord): number;
   requestsTo(path: string): RecordedRequest[];
 }
@@ -69,7 +46,7 @@ function headersToRecord(h: HeadersInit | undefined): Record<string, string> | R
 
 export function createFakeServer(): FakeServer {
   let rev = 0;
-  const processed = new Map<string, number>(); // mutationId → rev it produced
+  const processed = new Map<string, number>();
 
   const server: FakeServer = {
     offline: false,
@@ -112,7 +89,6 @@ export function createFakeServer(): FakeServer {
     const req: RecordedRequest = { method, path: url.pathname, query, headers };
     server.requests.push(req);
 
-    // Simulate the network boundary: the request never reaches the server.
     await Promise.resolve();
     if (server.offline) throw new TypeError('Failed to fetch');
     if (server.serverError !== null) return json(server.serverError, { error: 'server error' });
@@ -120,7 +96,6 @@ export function createFakeServer(): FakeServer {
       return json(401, { error: 'unauthorized' });
     }
 
-    // ---- push --------------------------------------------------------------------
     if (url.pathname === '/api/sync/push' && method === 'POST') {
       let body: unknown;
       try {
@@ -144,7 +119,7 @@ export function createFakeServer(): FakeServer {
         const forced = server.rejectMutation?.(m);
         if (forced) return { mutationId, status: 'rejected' as const, error: forced };
         rev += 1;
-        const stored = { ...m.record, rev } as AnyRecord; // server overwrites any client rev
+        const stored = { ...m.record, rev } as AnyRecord;
         server.records.set(`${m.table}:${m.record.id}`, { table: m.table, record: stored });
         server.applied.push({ mutationId: m.mutationId, table: m.table, record: stored });
         processed.set(mutationId, rev);
@@ -153,7 +128,6 @@ export function createFakeServer(): FakeServer {
       return json(200, { results });
     }
 
-    // ---- pull --------------------------------------------------------------------
     if (url.pathname === '/api/sync/pull' && method === 'GET') {
       const since = Number(query['since'] ?? '0');
       const limit = Math.min(Number(query['limit'] ?? PULL_DEFAULT_LIMIT), PULL_MAX_LIMIT);

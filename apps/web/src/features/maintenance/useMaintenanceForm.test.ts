@@ -106,7 +106,6 @@ describe('editing items', () => {
     expect(result.current.errors['itemCost.engine_oil']).toBeUndefined();
     expect(result.current.itemsTotal).toBe(500);
 
-    // Whitespace and negative values must not show bogus totals
     act(() => result.current.setItemCost('engine_oil', '   '));
     expect(result.current.itemsTotal).toBeNull();
     act(() => result.current.setItemCost('engine_oil', '-500'));

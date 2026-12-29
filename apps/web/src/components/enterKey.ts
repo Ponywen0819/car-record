@@ -3,10 +3,6 @@ import type React from 'react';
 const FOCUSABLE =
   'input:not([type=hidden]):not([type=file]):not([type=checkbox]):not([type=date]):not([disabled]), textarea, select';
 
-/**
- * Form-level Enter handling (SPEC §5.3): on a field with enterkeyhint="next" focus the next
- * field; otherwise ("done") save.
- */
 export function handleEnterKey(e: React.KeyboardEvent<HTMLElement>, onSave: () => void) {
   if (e.defaultPrevented || e.key !== 'Enter' || e.nativeEvent.isComposing) return;
   const target = e.target as HTMLElement;

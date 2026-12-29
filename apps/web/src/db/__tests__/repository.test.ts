@@ -87,14 +87,12 @@ describe('saveRecord', () => {
     const outbox = await db.outbox.orderBy('seq').toArray();
     expect(outbox).toHaveLength(1);
     expect((outbox[0]!.record as { name: string }).name).toBe('C');
-    // A new intent gets a new mutation id (the replaced one is gone, not reused).
     expect(outbox[0]!.mutationId).not.toBe(firstMutationId);
   });
 
   it('preserves the cached rev, but never sends rev in the outbox', async () => {
     const v = await saveRecord(db, 'vehicles', vehicleDraft(), 1_000);
     await db.vehicles.update(v.id, { rev: 42 });
-    // Even if the UI passes a (stale) rev, the cache keeps its own rev.
     const updated = await saveRecord(db, 'vehicles', { ...v, rev: 7, name: 'X' } as typeof v, 2_000);
     expect(updated.rev).toBe(42);
     expect((await db.vehicles.get(v.id))?.rev).toBe(42);
@@ -118,7 +116,6 @@ describe('saveRecord', () => {
       await expect(
         saveRecord(db, 'fuel', fuelDraft('veh-1', { date: '10/01/2026' }), 1_000),
       ).rejects.toBeInstanceOf(ZodError);
-      // reminderRules has a cross-field refinement.
       await expect(
         saveRecord(db, 'reminderRules', reminderDraft('veh-1', { everyKm: undefined }), 1_000),
       ).rejects.toBeInstanceOf(ZodError);
@@ -146,7 +143,6 @@ describe('saveRecord', () => {
     const spy = vi.spyOn(db.outbox, 'add').mockRejectedValue(new Error('outbox unavailable'));
     await expect(saveRecord(db, 'vehicles', { ...v, name: 'Never' }, 2_000)).rejects.toThrow();
     spy.mockRestore();
-    // Cache rollback AND the superseded entry is still there (delete rolled back too).
     expect((await db.vehicles.get(v.id))?.name).toBe('My Car');
     const outbox = await db.outbox.orderBy('seq').toArray();
     expect(outbox).toHaveLength(1);
@@ -174,7 +170,6 @@ describe('softDelete / restoreRecord', () => {
     expect(deleted.updatedAt).toBe(5_000);
     expect((await db.vehicles.get(v.id))?.deletedAt).toBe(5_000);
     const outbox = await db.outbox.orderBy('seq').toArray();
-    // The delete replaces the still-pending create: one entry, latest state.
     expect(outbox).toHaveLength(1);
     expect(outbox[0]!.record).toMatchObject({ id: v.id, deletedAt: 5_000 });
   });
@@ -187,7 +182,6 @@ describe('softDelete / restoreRecord', () => {
     expect(restored.updatedAt).toBe(6_000);
     expect(await db.vehicles.get(v.id)).not.toHaveProperty('deletedAt');
     const outbox = await db.outbox.orderBy('seq').toArray();
-    // Create → delete → undo collapse into the single latest intent.
     expect(outbox).toHaveLength(1);
     expect(outbox[0]!.record).not.toHaveProperty('deletedAt');
   });
@@ -278,7 +272,6 @@ describe('importRecords', () => {
     const outbox = await db.outbox.orderBy('seq').toArray();
     expect(outbox.map((e) => e.recordId)).toEqual(['veh-1', 'f-1', 'f-2']);
     expect(outbox.every((e) => e.status === 'pending' && e.createdAt === 5_000)).toBe(true);
-    // A rev from the snapshot is never sent to the server.
     expect(outbox[0]!.record).not.toHaveProperty('rev');
     expect(listener).toHaveBeenCalledTimes(1);
   });
@@ -319,7 +312,7 @@ describe('outbox replacement edge cases', () => {
     const a = await saveRecord(db, 'vehicles', vehicleDraft({ name: 'A' }), 1_000);
     await saveRecord(db, 'vehicles', vehicleDraft({ name: 'B' }), 2_000);
     await saveRecord(db, 'fuel', fuelDraft(a.id, { note: 'for-a' }), 3_000);
-    await saveRecord(db, 'vehicles', { ...a, name: 'A2' }, 4_000); // replaces only A's entry
+    await saveRecord(db, 'vehicles', { ...a, name: 'A2' }, 4_000);
     const outbox = await db.outbox.orderBy('seq').toArray();
     expect(outbox).toHaveLength(3);
     expect(outbox.map((e) => e.table)).toEqual(['vehicles', 'fuel', 'vehicles']);
@@ -396,18 +389,14 @@ describe('findInvoiceDuplicate', () => {
       2_000,
     );
 
-    // Found even when scanning under another vehicle or another table
     const dup = await findInvoiceDuplicate(db, 'QZ87654321');
     expect(dup).toEqual({ table: 'fuel', record: f1 });
 
-    // Excludes the record currently being edited
     expect(await findInvoiceDuplicate(db, 'QZ87654321', f1.id)).toBeUndefined();
 
-    // Ignores soft-deleted records
     await softDelete(db, 'fuel', f1.id, 3_000);
     expect(await findInvoiceDuplicate(db, 'QZ87654321')).toBeUndefined();
 
-    // Ignores records belonging to a soft-deleted vehicle
     const e2 = await saveRecord(
       db,
       'expenses',

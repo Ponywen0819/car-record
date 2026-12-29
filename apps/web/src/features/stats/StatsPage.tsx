@@ -5,7 +5,6 @@ import { buildStats, swipeDirection, type StatsPeriod } from './statsModel';
 import { useIsDesktop } from '../../hooks/useMediaQuery';
 import { hint } from '../../app/hints';
 
-// Chart.js is loaded only when the stats tab is opened.
 const StatsCharts = lazy(() => import('./StatsCharts'));
 
 const PERIOD_OPTIONS = [
@@ -42,7 +41,6 @@ export function StatsPage() {
         onTouchEnd={(e) => {
           const t = e.changedTouches[0];
           if (!start.current || !t) return;
-          // Ignore swipes that started on a chart (dragging there shows values).
           const fromChart = (e.target as HTMLElement).closest?.('canvas');
           const dir = fromChart ? null : swipeDirection(t.clientX - start.current.x, t.clientY - start.current.y);
           start.current = null;

@@ -1,4 +1,3 @@
-/** Sanity checks so engine tests can trust the fake server. */
 import { describe, expect, it } from 'vitest';
 import { createFakeServer } from './fakeServer';
 
@@ -71,6 +70,6 @@ describe('fakeServer', () => {
     await expect(push(server, [{ mutationId: 'm1', table: 'vehicles', record: vehicle('a') }])).rejects.toBeInstanceOf(
       TypeError,
     );
-    expect(server.get('vehicles', 'a')).toBeDefined(); // processed even though the response was lost
+    expect(server.get('vehicles', 'a')).toBeDefined();
   });
 });

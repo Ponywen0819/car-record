@@ -1,7 +1,3 @@
-/**
- * start() / stop(): automatic sync triggers, debounce and backoff, driven with fake timers.
- * Only timer functions (and Date) are faked; fake-indexeddb runs on setImmediate, which stays real.
- */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { saveRecord } from '../../db/repository';
 import { vehicleDraft } from '../../db/__tests__/fixtures';
@@ -22,7 +18,6 @@ function setVisibility(state: DocumentVisibilityState): void {
   document.dispatchEvent(new Event('visibilitychange'));
 }
 
-/** Advance fake time and let any sync it triggered finish. */
 async function advance(ms: number): Promise<void> {
   vi.advanceTimersByTime(ms);
   await settle(h.engine);
@@ -141,7 +136,6 @@ describe('start()', () => {
 
   it('a write during an in-flight sync is synced right after that run', async () => {
     h.engine.start();
-    // The initial sync is in flight; write now.
     await saveRecord(h.db, 'vehicles', vehicleDraft(), 1);
     await advance(DEBOUNCE);
     await settle(h.engine);
@@ -215,7 +209,6 @@ describe('backoff', () => {
     expect(attempts()).toBe(4);
     expect((await h.db.outbox.toArray())[0]).toMatchObject({ status: 'pending', attempts: 4 });
 
-    // Server reachable again → next retry (8s) succeeds and backoff resets.
     h.server.offline = false;
     await advance(8_000);
     expect(attempts()).toBe(5);
@@ -242,13 +235,12 @@ describe('backoff', () => {
     h.engine.start();
     await settle(h.engine);
     expect(h.server.requests).toHaveLength(1);
-    await advance(500); // in backoff (1s), past nothing
+    await advance(500);
     await saveRecord(h.db, 'vehicles', vehicleDraft(), 1);
-    await advance(200); // debounce fired during backoff → skipped
+    await advance(200);
     expect(h.server.requests).toHaveLength(1);
-    await advance(300); // backoff retry at 1s
+    await advance(300);
     expect(h.server.requests).toHaveLength(2);
-    // next backoff is 2s; the 1.5s interval tick at t=1500 / 3000 must not sneak in
     await advance(1_999);
     expect(h.server.requests).toHaveLength(2);
     await advance(1);
@@ -282,6 +274,6 @@ describe('backoff', () => {
     await settle(h.engine);
     expect(h.engine.getStatus()).toMatchObject({ state: 'idle', failed: 1 });
     await advance(10_000);
-    expect(pulls()).toBe(1); // no retry scheduled; next sync is the interval
+    expect(pulls()).toBe(1);
   });
 });

@@ -1,13 +1,11 @@
-import { useRef, useState } from 'react';
 import { Button, Field } from '@ponywen0819/ui-kit';
 import type { FormProps } from '../../app/formRequest';
 import { useServices } from '../../app/services';
 import { useVehicleContext } from '../../app/vehicleContext';
 import { NumberInput, TextInput } from '../../components/NumberInput';
 import { FormLayout, SwitchRow } from '../../components/FormLayout';
-import { errorMessage } from '../forms/formKit';
+import { DeleteButton, useRecordDeletion } from '../forms/recordDeletion';
 import { useFormChrome } from '../forms/useFormChrome';
-import { deleteWithUndo } from '../dashboard/undoableActions';
 import { useReminderRuleForm } from './useReminderRuleForm';
 
 export function ReminderRuleForm(props: FormProps<Extract<FormProps['request'], { kind: 'reminderRule' }>>) {
@@ -23,9 +21,13 @@ export function ReminderRuleForm(props: FormProps<Extract<FormProps['request'], 
     currentOdometer: state.estimate?.value ?? null,
   });
   const chrome = useFormChrome(props, form, form.isEdit ? '已更新提醒規則' : '已新增提醒規則');
-  const [deleting, setDeleting] = useState(false);
-  const [deleteError, setDeleteError] = useState<string | null>(null);
-  const deleteBusy = useRef(false);
+  const { deleting, deleteError, onDelete } = useRecordDeletion({
+    table: 'reminderRules',
+    id: record?.id,
+    what: `「${record?.label}」提醒`,
+    saving: form.saving,
+    onUndoable: props.onUndoable,
+  });
   const { values, setField, errors } = form;
   const busy = form.saving || deleting;
 
@@ -33,22 +35,6 @@ export function ReminderRuleForm(props: FormProps<Extract<FormProps['request'], 
     record?.snoozeUntilOdometer !== undefined ? `${record.snoozeUntilOdometer.toLocaleString()} km` : '',
     record?.snoozeUntilDate ?? '',
   ].filter(Boolean);
-
-  const onDelete = async () => {
-    if (!record || deleteBusy.current || form.saving) return;
-    deleteBusy.current = true;
-    setDeleting(true);
-    setDeleteError(null);
-    try {
-      const undoable = await deleteWithUndo(db, 'reminderRules', record.id, `「${record.label}」提醒`);
-      props.onUndoable(undoable);
-    } catch (e) {
-      setDeleteError(errorMessage(e));
-    } finally {
-      deleteBusy.current = false;
-      setDeleting(false);
-    }
-  };
 
   return (
     <FormLayout
@@ -88,11 +74,7 @@ export function ReminderRuleForm(props: FormProps<Extract<FormProps['request'], 
           </Button>
         </div>
       ) : null}
-      {record ? (
-        <Button variant="danger" className="form-delete" disabled={busy} onClick={() => void onDelete()}>
-          {deleting ? '刪除中…' : '刪除此提醒規則'}
-        </Button>
-      ) : null}
+      {record ? <DeleteButton label="刪除此提醒規則" disabled={busy} deleting={deleting} onDelete={onDelete} /> : null}
     </FormLayout>
   );
 }

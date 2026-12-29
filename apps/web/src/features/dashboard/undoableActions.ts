@@ -1,7 +1,3 @@
-/**
- * Writes that are confirmed with an "undo" toast instead of a dialog (SPEC §5.2).
- * Each returns the toast message and an undo function.
- */
 import type { Deadline, ReminderRule, TableName } from '@car-record/shared';
 import { completeDeadline, snoozeReminder } from '../../domain';
 import type { CarDB } from '../../db/db';
@@ -13,7 +9,6 @@ export interface Undoable {
   undo: () => Promise<void>;
 }
 
-/** +500 km for km-based rules (when odometer is known), +7 days for time-based rules or fallback. */
 export function snoozeAmount(rule: ReminderRule, currentOdometer?: number | null): { km?: number; days?: number } {
   const by: { km?: number; days?: number } = {};
   if (rule.everyKm !== undefined && currentOdometer !== null) by.km = 500;
@@ -23,7 +18,6 @@ export function snoozeAmount(rule: ReminderRule, currentOdometer?: number | null
 
 function ruleDraft(rule: ReminderRule): Draft<'reminderRules'> {
   const d = toDraft(rule);
-  // Explicit keys so the snooze is replaced even with merge-style updates.
   return { ...d, snoozeUntilDate: rule.snoozeUntilDate, snoozeUntilOdometer: rule.snoozeUntilOdometer } as Draft<'reminderRules'>;
 }
 

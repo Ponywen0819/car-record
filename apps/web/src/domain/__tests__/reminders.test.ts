@@ -36,17 +36,17 @@ describe('computeReminderStatus — km only', () => {
     expect(s.progress).toBeCloseTo(0.6);
     expect(s.level).toBe('ok');
     expect(s.snoozed).toBe(false);
-    expect(s.estimatedDueDate).toBeUndefined(); // no dailyKm
+    expect(s.estimatedDueDate).toBeUndefined();
   });
 
   it('estimates the due date from dailyKm', () => {
     const s = computeReminderStatus(kmRule, ctx({ maintenance: [lastOil], currentOdometer: 13000, dailyKm: 20 }));
-    expect(s.estimatedDueDate).toBe('2027-03-03'); // 2000 km / 20 per day = 100 days
+    expect(s.estimatedDueDate).toBe('2027-03-03');
   });
 
   it('rounds the estimated days up', () => {
     const s = computeReminderStatus(kmRule, ctx({ maintenance: [lastOil], currentOdometer: 13000, dailyKm: 30 }));
-    expect(s.estimatedDueDate).toBe('2027-01-29'); // 66.7 → 67 days
+    expect(s.estimatedDueDate).toBe('2027-01-29');
   });
 
   it('is soon with less than 10% of the km interval left', () => {
@@ -87,7 +87,6 @@ describe('computeReminderStatus — months only', () => {
   });
 
   it('is soon with less than 10% of the time interval left', () => {
-    // 2026-06-01 → 2026-12-01 is 183 days; 8 days left < 18.3
     const s = computeReminderStatus(timeRule, ctx({ maintenance: [battery('2026-06-01')] }));
     expect(s.dueDate).toBe('2026-12-01');
     expect(s.remainingDays).toBe(8);
@@ -116,7 +115,7 @@ describe('computeReminderStatus — months only', () => {
 });
 
 describe('computeReminderStatus — km and months (whichever first)', () => {
-  const both = rule({ everyKm: 5000, everyMonths: 6 }); // last 2026-06-01 @ 10000 → due 2026-12-01 / 15000
+  const both = rule({ everyKm: 5000, everyMonths: 6 });
 
   it('is overdue if time is overdue even though km is fine', () => {
     const m = maint({ date: '2026-05-01', odometer: 10000 });
@@ -132,16 +131,16 @@ describe('computeReminderStatus — km and months (whichever first)', () => {
   });
 
   it('progress is the max over km and time', () => {
-    const m = maint({ date: '2026-09-01', odometer: 10000 }); // time: 83/181 ≈ 0.46
-    const s = computeReminderStatus(both, ctx({ maintenance: [m], currentOdometer: 13500 })); // km: 0.7
+    const m = maint({ date: '2026-09-01', odometer: 10000 });
+    const s = computeReminderStatus(both, ctx({ maintenance: [m], currentOdometer: 13500 }));
     expect(s.progress).toBeCloseTo(0.7);
     expect(s.level).toBe('ok');
   });
 
   it('estimatedDueDate is the earlier of dueDate and the km date', () => {
-    const m = maint({ date: '2026-09-01', odometer: 10000 }); // dueDate 2027-03-01
+    const m = maint({ date: '2026-09-01', odometer: 10000 });
     const fast = computeReminderStatus(both, ctx({ maintenance: [m], currentOdometer: 13000, dailyKm: 100 }));
-    expect(fast.estimatedDueDate).toBe('2026-12-13'); // 2000 km / 100 = 20 days
+    expect(fast.estimatedDueDate).toBe('2026-12-13');
     const slow = computeReminderStatus(both, ctx({ maintenance: [m], currentOdometer: 13000, dailyKm: 5 }));
     expect(slow.estimatedDueDate).toBe('2027-03-01');
   });
@@ -149,13 +148,10 @@ describe('computeReminderStatus — km and months (whichever first)', () => {
   it('ignores out-of-range km-projected dates when dailyKm is tiny so dueDate is preserved and valid', () => {
     const brake = rule({ itemKey: 'brake_fluid', everyKm: 40000, everyMonths: 24 });
     const m = maint({ date: '2026-11-23', odometer: 10000, itemKeys: ['brake_fluid'] });
-    // 40000 / 0.01 = 4,000,000 days (> year 9999)
     const tiny = computeReminderStatus(brake, ctx({ maintenance: [m], currentOdometer: 10000, dailyKm: 0.01 }));
     expect(tiny.estimatedDueDate).toBe('2028-11-23');
-    // 40000 / 0.0003 overflows JS Date max
     const overflow = computeReminderStatus(brake, ctx({ maintenance: [m], currentOdometer: 10000, dailyKm: 0.0003 }));
     expect(overflow.estimatedDueDate).toBe('2028-11-23');
-    // Overdue with tiny dailyKm projects into negative BCE year
     const negYear = computeReminderStatus(brake, ctx({ maintenance: [m], currentOdometer: 60000, dailyKm: 0.01 }));
     expect(negYear.estimatedDueDate).toBe('2028-11-23');
   });
@@ -176,8 +172,8 @@ describe('computeReminderStatus — baseline', () => {
   it('uses the latest maintenance (by date, then odometer) containing the item', () => {
     const records = [
       maint({ date: '2026-03-01', odometer: 8000 }),
-      maint({ date: '2026-09-01', odometer: 12000, itemKeys: ['tires'] }), // other item
-      maint({ date: '2026-07-01', odometer: 11000, deletedAt: 3 }), // deleted
+      maint({ date: '2026-09-01', odometer: 12000, itemKeys: ['tires'] }),
+      maint({ date: '2026-07-01', odometer: 11000, deletedAt: 3 }),
       maint({ date: '2026-06-01', odometer: 10000 }),
       maint({ date: '2026-06-01', odometer: 10050, itemKeys: ['wipers', 'engine_oil'] }),
       maint({ date: '2026-06-01', odometer: 9990 }),
@@ -242,7 +238,7 @@ describe('computeReminderStatus — snooze', () => {
     const s = computeReminderStatus({ ...both, snoozeUntilDate: '2026-12-01' }, overdueCtx);
     expect(s.snoozed).toBe(true);
     expect(s.level).toBe('ok');
-    expect(s.remainingKm).toBe(-1000); // numbers still reported
+    expect(s.remainingKm).toBe(-1000);
   });
 
   it('stops snoozing once the date is reached', () => {
@@ -295,12 +291,12 @@ describe('computeAllReminders', () => {
       maint({ date: '2026-01-01', odometer: 5000, itemKeys: ['battery', 'brake_fluid'] }),
     ];
     const rules = [
-      rule({ id: 'ok-low', itemKey: 'air_filter', everyKm: 20000, everyMonths: 24 }), // ~0.24
+      rule({ id: 'ok-low', itemKey: 'air_filter', everyKm: 20000, everyMonths: 24 }),
       rule({ id: 'unknown', itemKey: 'tire_rotation', everyKm: 10000, everyMonths: undefined }),
-      rule({ id: 'soon', itemKey: 'engine_oil', everyKm: 5000, everyMonths: 6 }), // time soon
-      rule({ id: 'overdue-a', itemKey: 'battery', everyKm: undefined, everyMonths: 6 }), // 2026-07-01 due
-      rule({ id: 'ok-high', itemKey: 'cabin_filter', everyKm: 10000, everyMonths: 12 }), // km 0.2, time ~0.48
-      rule({ id: 'overdue-b', itemKey: 'brake_fluid', everyKm: 1000, everyMonths: undefined }), // km 7/1 → 7
+      rule({ id: 'soon', itemKey: 'engine_oil', everyKm: 5000, everyMonths: 6 }),
+      rule({ id: 'overdue-a', itemKey: 'battery', everyKm: undefined, everyMonths: 6 }),
+      rule({ id: 'ok-high', itemKey: 'cabin_filter', everyKm: 10000, everyMonths: 12 }),
+      rule({ id: 'overdue-b', itemKey: 'brake_fluid', everyKm: 1000, everyMonths: undefined }),
       rule({ id: 'disabled', itemKey: 'engine_oil', enabled: false }),
       rule({ id: 'deleted', itemKey: 'engine_oil', deletedAt: 9 }),
     ];
@@ -321,7 +317,7 @@ describe('snoozeReminder', () => {
     expect(s.snoozeUntilOdometer).toBe(13500);
     expect(s.snoozeUntilDate).toBeUndefined();
     expect(s.updatedAt).toBe(42);
-    expect(base.snoozeUntilOdometer).toBeUndefined(); // not mutated
+    expect(base.snoozeUntilOdometer).toBeUndefined();
   });
 
   it('snoozes by days from today', () => {

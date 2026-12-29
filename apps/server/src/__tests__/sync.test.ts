@@ -29,7 +29,7 @@ describe('POST /api/sync/push', () => {
     expect(r1.body.results[0]).toMatchObject({ status: 'applied', rev: 1 });
 
     const fresh = mutation('vehicles', vehicle());
-    const invalid = mutation('vehicles', { id: 'bad', createdAt: 1, updatedAt: 1, fuelType: 'gasoline' }); // no name
+    const invalid = mutation('vehicles', { id: 'bad', createdAt: 1, updatedAt: 1, fuelType: 'gasoline' });
     const badTable = mutation('nope', vehicle());
     const { res, body } = await push(app, [invalid, first, fresh, badTable]);
     expect(res.status).toBe(200);
@@ -42,7 +42,6 @@ describe('POST /api/sync/push', () => {
     expect(c).toEqual({ mutationId: fresh.mutationId, status: 'applied', rev: 2 });
     expect(d).toMatchObject({ mutationId: badTable.mutationId, status: 'rejected' });
 
-    // duplicate was not re-applied, rejected was not stored
     const p = await pull(app);
     expect(p.body.changes).toHaveLength(2);
     expect(p.body.changes.map((ch: any) => ch.record.id)).not.toContain('bad');
@@ -91,7 +90,6 @@ describe('POST /api/sync/push', () => {
     const { app, store } = await makeApp();
     const v1 = vehicle({ name: 'Old name' });
     await push(app, [mutation('vehicles', v1)]);
-    // second write has an *older* client updatedAt, but server order still wins
     const v2 = { ...v1, name: 'New name', updatedAt: v1.updatedAt - 1000 };
     const { body } = await push(app, [mutation('vehicles', v2)]);
     expect(body.results[0]).toMatchObject({ status: 'applied', rev: 2 });
@@ -286,10 +284,8 @@ describe('persistence', () => {
     const second = await first.reopen();
     const p = await pull(second.app);
     expect(p.body.changes.map((c: any) => c.record.id)).toEqual([v.id]);
-    // idempotency survives a restart
     const dup = await push(second.app, [m]);
     expect(dup.body.results[0]).toEqual({ mutationId: m.mutationId, status: 'duplicate', rev: 1 });
-    // rev keeps increasing
     const next = await push(second.app, [mutation('vehicles', vehicle())]);
     expect(next.body.results[0].rev).toBe(2);
   });
