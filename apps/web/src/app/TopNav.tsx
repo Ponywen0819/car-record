@@ -10,11 +10,9 @@ export interface TopNavProps {
   onSelectVehicle: (id: string) => void;
   onAdd: (kind: AddKind) => void;
   ev: boolean;
-  /** Sync chip, left of the vehicle and the add button. */
   status?: ReactNode;
 }
 
-/** Desktop top navigation (≥ 992px), replacing the phone's bottom tab bar. */
 export function TopNav(props: TopNavProps) {
   const current = props.vehicles.find((v) => v.id === props.currentId);
 

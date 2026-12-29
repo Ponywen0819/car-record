@@ -19,7 +19,6 @@ let server: Awaited<ReturnType<typeof createApp>>;
 try {
   server = await createApp({ database, apiToken: config.apiToken, staticDir });
 } catch (err) {
-  // Fail fast; the container's restart policy retries until Postgres is reachable.
   console.error(`car-record: cannot start, database error: ${(err as Error).message}`);
   await database.close();
   process.exit(1);
@@ -29,7 +28,7 @@ const { app, close } = server;
 const dbHost = (() => {
   try {
     const u = new URL(config.databaseUrl);
-    return `${u.hostname}${u.port ? `:${u.port}` : ''}${u.pathname}`; // never log the password
+    return `${u.hostname}${u.port ? `:${u.port}` : ''}${u.pathname}`;
   } catch {
     return 'postgres';
   }
@@ -55,7 +54,6 @@ function shutdown(signal: string) {
   http.close(() => {
     void close().finally(() => process.exit(0));
   });
-  // Drop idle keep-alive connections so close() can finish promptly.
   (http as { closeIdleConnections?: () => void }).closeIdleConnections?.();
 }
 

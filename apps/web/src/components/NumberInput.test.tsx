@@ -26,7 +26,6 @@ describe('<NumberInput>', () => {
     expect(onChange).toHaveBeenCalledWith('40.5');
     expect(screen.getByText('L')).toBeInTheDocument();
     expect(screen.getByText('自動計算')).toBeInTheDocument();
-    // the error replaces the hint
     rerender(<NumberInput label="油量" value="" onChange={onChange} suffix="L" hint="自動計算" error="請輸入油量" />);
     expect(screen.getByRole('alert')).toHaveTextContent('請輸入油量');
     expect(screen.queryByText('自動計算')).toBeNull();

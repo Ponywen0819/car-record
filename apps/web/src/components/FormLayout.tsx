@@ -11,7 +11,6 @@ export interface FormLayoutProps {
   onSave: () => void;
   saving: boolean;
   saveLabel?: string;
-  /** Odometer warning: the save button turns into "仍要儲存". */
   warning?: string | null;
   error?: string | null;
   backHref?: string;
@@ -19,7 +18,6 @@ export interface FormLayoutProps {
   children: ReactNode;
 }
 
-/** Header + scrollable fields + save bar pinned above the keyboard (visualViewport). */
 export function FormLayout(props: FormLayoutProps) {
   const inset = useKeyboardInset();
   return (
@@ -47,7 +45,6 @@ export function FormLayout(props: FormLayoutProps) {
         onKeyDown={(e) => handleEnterKey(e, props.onSave)}
       >
         {props.children}
-        {/* keep content clear of the keyboard-lifted save bar */}
         <div style={{ height: inset }} />
       </form>
       <div
@@ -68,7 +65,6 @@ export function FormLayout(props: FormLayoutProps) {
           variant={props.warning ? 'warning' : 'primary'}
           block
           disabled={props.saving}
-          // keep the keyboard from closing before the tap registers
           onMouseDown={(e) => e.preventDefault()}
           onClick={props.onSave}
         >
@@ -79,7 +75,6 @@ export function FormLayout(props: FormLayoutProps) {
   );
 }
 
-/** iOS-style switch as a native checkbox. */
 export function SwitchRow(props: { label: string; checked: boolean; onChange: (v: boolean) => void; hint?: string }) {
   const hintId = useId();
   return (
@@ -102,7 +97,6 @@ export function SwitchRow(props: { label: string; checked: boolean; onChange: (v
   );
 }
 
-/** "Show more fields" button (non-gesture alternative to dragging the sheet up). */
 export function MoreFieldsButton(props: { label: string; onClick: () => void }) {
   return (
     <Button block onClick={props.onClick}>

@@ -20,16 +20,10 @@ export function useFormSheet(): FormSheetApi {
   return api;
 }
 
-/**
- * Add/edit forms as an iOS bottom sheet (SPEC §5.2): drag down to close (asks first when
- * there are unsaved changes), drag up / tap the handle / "more fields" to go full screen.
- * On desktop (≥ 992px) the same forms open as a centred dialog with every field shown.
- */
 export function FormSheetProvider(props: { children: ReactNode; initialRequest?: FormRequest | null }) {
   const [request, setRequest] = useState<FormRequest | null>(props.initialRequest ?? null);
   const [visible, setVisible] = useState(() => props.initialRequest != null);
   const [openCount, setOpenCount] = useState(0);
-  // A deep-link request opens on first render, so read the width directly here.
   const [expanded, setExpanded] = useState(() => sheetPresentation(isDesktopNow()).startExpanded);
   const dirty = useRef(false);
   const visibleRef = useRef(visible);

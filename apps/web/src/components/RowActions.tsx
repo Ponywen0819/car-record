@@ -6,9 +6,6 @@ export interface RowAction {
   tone?: 'danger';
 }
 
-/**
- * Desktop stand-in for swipe actions: small buttons at the end of a list row (global.css). Clicks don't reach the row (tap / long-press).
- */
 export function RowActions(props: { actions: RowAction[] }) {
   return (
     <div slot="end" className="row-actions">

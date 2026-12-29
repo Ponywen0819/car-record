@@ -4,7 +4,6 @@ import { useVehicleSelection } from '../../app/vehicleContext';
 import { useNotify } from '../../app/useNotify';
 import { VehicleForm } from '../vehicle/VehicleForm';
 
-/** First run: no vehicle yet → create one (default reminder rules are created with it). */
 export function OnboardingPage() {
   const { setCurrentId } = useVehicleSelection();
   const notify = useNotify();

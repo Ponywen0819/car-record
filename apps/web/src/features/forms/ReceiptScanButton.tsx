@@ -8,10 +8,6 @@ export interface ReceiptScanButtonProps {
   onScan: (file: File) => Promise<ScanOutcome>;
 }
 
-/**
- * Shared "掃描發票" button + hidden file input + inline feedback line.
- * No `capture` attribute so iOS offers both Camera and Photo Library; the image is never stored.
- */
 export function ReceiptScanButton(props: ReceiptScanButtonProps) {
   const inputRef = useRef<HTMLInputElement>(null);
   const [scanning, setScanning] = useState(false);

@@ -14,7 +14,6 @@ const MANIFEST: PrecacheEntry[] = [
   { url: 'theme-init.js', revision: 'rev-theme-1' },
   { url: 'manifest.webmanifest', revision: 'rev-manifest-1' },
   { url: 'icons/icon-192.png', revision: 'rev-icon-1' },
-  // Duplicate entry (vite-plugin-pwa can emit includeAssets + globPatterns duplicates)
   { url: 'icons/icon-192.png', revision: null },
   { url: 'assets/index-abc123.js', revision: null },
   { url: 'assets/index-abc123.css', revision: null },
@@ -177,7 +176,7 @@ describe('SW install & activate', () => {
     await handler.handleInstall();
 
     const precache = caches.buckets.get(PRECACHE_NAME)!;
-    expect(precache.entries.size).toBe(7); // 8 entries minus 1 duplicate icon
+    expect(precache.entries.size).toBe(7);
     expect(precache.entries.has(`${ORIGIN}/index.html?__WB_REVISION__=rev-html-1`)).toBe(true);
     expect(precache.entries.has(`${ORIGIN}/assets/index-abc123.js`)).toBe(true);
     expect(fetchSpy).toHaveBeenCalledTimes(7);
@@ -205,7 +204,6 @@ describe('SW install & activate', () => {
     });
     await nextHandler.handleInstall();
 
-    // Only index.html (new revision) and assets/index-new999.js (new hash) should be fetched.
     expect(fetchSpy).toHaveBeenCalledTimes(2);
   });
 
@@ -222,7 +220,6 @@ describe('SW install & activate', () => {
     const { caches, clientsClaim, handler } = makeHarness();
     await handler.handleInstall();
 
-    // Seed legacy Workbox cache, old runtime caches, and a stale precache entry.
     await (await caches.open('workbox-precache-v2-https://car-record.ponygames.net/')).put(
       `${ORIGIN}/index.html`,
       fakeResponse({ body: 'old workbox' }),
@@ -236,7 +233,6 @@ describe('SW install & activate', () => {
       `${ORIGIN}/assets/old-chunk-000.js`,
       fakeResponse({ body: 'stale precache', contentType: 'text/javascript' }),
     );
-    // An unrelated cache (neither workbox- nor car-record-) should be left untouched.
     await (await caches.open('other-cache')).put(`${ORIGIN}/foo`, fakeResponse({ body: 'keep' }));
 
     await handler.handleActivate();
@@ -298,7 +294,6 @@ describe('SW navigation (Network-First)', () => {
 
     expect(res).not.toBeNull();
     expect(await res!.text()).toBe('<html>fresh-v2</html>');
-    // Must pass the original Request directly with no init argument (preserves mode:navigate & redirect:manual).
     expect(fetchSpy).toHaveBeenCalledTimes(1);
     expect(fetchSpy.mock.calls[0]).toHaveLength(1);
     expect(fetchSpy.mock.calls[0]![0]).toBe(navReq);
@@ -345,7 +340,6 @@ describe('SW navigation (Network-First)', () => {
       const res = await handler.handleFetch(fakeRequest('/', { mode: 'navigate' }), (p) => pending.push(p));
       await Promise.all(pending);
 
-      // 5xx falls back to the precached shell; everything else passes through.
       expect(res!.status).toBe(c.status! >= 500 ? 200 : c.status);
       expect(await caches.has(SHELL_CACHE_NAME)).toBe(false);
     }
@@ -367,13 +361,11 @@ describe('SW navigation (Network-First)', () => {
     await handler.handleInstall();
     fetchSpy.mockReset();
 
-    // First: online navigation updates shell cache.
     fetchSpy.mockResolvedValueOnce(fakeResponse({ body: '<html>fresh-v2</html>' }));
     const pending: Promise<unknown>[] = [];
     await handler.handleFetch(fakeRequest('/', { mode: 'navigate' }), (p) => pending.push(p));
     await Promise.all(pending);
 
-    // Next: offline navigation falls back to fresh-v2.
     fetchSpy.mockRejectedValueOnce(new TypeError('Failed to fetch'));
     const offlineRes = await handler.handleFetch(fakeRequest('/settings', { mode: 'navigate' }));
     expect(await offlineRes!.text()).toBe('<html>fresh-v2</html>');
@@ -398,7 +390,6 @@ describe('SW navigation (Network-First)', () => {
     const res = await navPromise;
     expect(await res.text()).toBe('<html>precached-v1</html>');
 
-    // Late network response refreshes shell cache in the background without throwing.
     resolveLate(fakeResponse({ body: '<html>late-v3</html>' }));
     await Promise.all(pending);
     const cachedShell = await (await caches.open(SHELL_CACHE_NAME)).match(`${ORIGIN}/index.html`);
@@ -430,7 +421,6 @@ describe('SW navigation (Network-First)', () => {
   it('waits for the network if timeout fires with nothing cached yet', async () => {
     vi.useFakeTimers();
     const { fetchSpy, handler } = makeHarness(undefined, { navTimeoutMs: 2_000 });
-    // Note: handleInstall NOT called, so cache is empty.
     let resolveLate!: (res: Response) => void;
     fetchSpy.mockReturnValueOnce(
       new Promise<Response>((resolve) => {
@@ -469,7 +459,6 @@ describe('SW static assets (Cache-First)', () => {
     expect(await first!.text()).toBe('/* v2 bundle */');
     expect(fetchSpy).toHaveBeenCalledTimes(1);
 
-    // Second request hits the assets cache without fetching again.
     const second = await handler.handleFetch(fakeRequest('/assets/index-new999.js', { mode: 'cors' }));
     expect(await second!.text()).toBe('/* v2 bundle */');
     expect(fetchSpy).toHaveBeenCalledTimes(1);

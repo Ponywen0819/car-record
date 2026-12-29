@@ -25,9 +25,7 @@ export interface MaintenanceFormValues {
   odometer: string;
   kind: MaintenanceKind;
   items: string[];
-  /** Optional per-item cost (raw input) keyed by itemKey. */
   itemCosts: Record<string, string>;
-  /** Total cost (raw input); when blank the item costs are summed. */
   cost: string;
   shop: string;
   note: string;
@@ -41,7 +39,6 @@ export interface UseMaintenanceFormOptions extends EntryFormContext {
   reminderStatuses: ReminderStatus[];
   record?: MaintenanceRecord;
   duplicateOf?: MaintenanceRecord;
-  /** Items to preselect (e.g. from a reminder swipe); defaults to the due items. */
   preselect?: string[];
 }
 

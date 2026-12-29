@@ -2,13 +2,6 @@ import { Button } from '@ponywen0819/ui-kit';
 import { useServices, useSyncStatus } from '../../app/services';
 import { ApiTokenField } from '../../components/ApiTokenField';
 
-/**
- * First run, no vehicle locally, and the first sync never succeeded: we cannot know
- * whether the account already has vehicles, so offering the create-vehicle form right
- * away risks duplicates. Explain, offer retry + the API token (settings is unreachable
- * before a vehicle exists), and never dead-end: the user may proceed offline anyway —
- * the vehicle queues in the outbox and syncs when the server is reachable again.
- */
 export function SyncFailedPage(props: { onProceedOffline: () => void }) {
   const { engine } = useServices();
   const status = useSyncStatus();

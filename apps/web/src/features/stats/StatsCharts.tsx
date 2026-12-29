@@ -6,7 +6,6 @@ import { formatMoney, formatNumber } from '../../lib/format';
 import { economyUnit } from '../dashboard/dashboardModel';
 import { CATEGORY_COLORS, type StatsResult } from './statsModel';
 
-/** The kit's primary, between its light and dark value: canvas can't follow light-dark(). */
 const MAIN = '#2a9390';
 const color = (category: string) => CATEGORY_COLORS[category] ?? '#9ca3af';
 

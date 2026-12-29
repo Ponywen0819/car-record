@@ -34,11 +34,6 @@ export function duplicateRequest(row: RecordRow): FormRequest {
 
 const ICONS: Record<RecordRow['table'], string> = { fuel: '⛽', maintenance: '🔧', expenses: '🧾' };
 
-/**
- * Swipe left = delete (undo toast), swipe right = duplicate as a new record with today's
- * defaults, long-press = menu, tap = edit (SPEC §5.2).
- * Desktop: hover buttons instead of swipes, right click = menu, edit in the form dialog.
- */
 function RecordItem(props: { row: RecordRow; desktop: boolean }) {
   const { row, desktop } = props;
   const { db } = useServices();

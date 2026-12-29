@@ -1,9 +1,5 @@
 import { daysInMonth, formatISODate } from './dates';
 
-/**
- * Taiwan e-invoice proof (電子發票證明聯) QR code parser, per MOF spec
- * 「電子發票證明聯一維及二維條碼規格說明」Ver 1.9.
- */
 
 export class EInvoiceError extends Error {
   constructor(message: string) {
@@ -21,7 +17,6 @@ export interface EInvoiceItem {
 
 export interface EInvoice {
   invoiceNumber: string;
-  /** ISO date 'YYYY-MM-DD'. */
   date: string;
   randomCode: string;
   salesAmount: number;
@@ -132,10 +127,6 @@ function parseItems(text: string, recordedCount: number): EInvoiceItem[] {
   return items;
 }
 
-/**
- * Parse one or two Taiwan e-invoice QR code byte payloads (order-independent;
- * unrelated QR codes in the scan batch are ignored).
- */
 export function parseEInvoice(codes: readonly Uint8Array[]): EInvoice {
   let left: Uint8Array | undefined;
   let headerMatch: RegExpExecArray | null = null;
@@ -197,8 +188,6 @@ export function parseEInvoice(codes: readonly Uint8Array[]): EInvoice {
     } else if (encoding === '1') {
       decoded = new TextDecoder('utf-8').decode(concatBytes(leftPayload, rightPayload));
     } else if (encoding === '2') {
-      // Some issuers emit one Base64 stream split across left and right QR codes (MOF spec),
-      // while others encode left and right as two independent padded Base64 runs.
       const separateRuns = leftPayload.includes(0x3d);
       const bytes = separateRuns
         ? concatBytes(decodeBase64(leftPayload), decodeBase64(rightPayload))
@@ -237,7 +226,6 @@ function detectFuelGrade(name: string): string | undefined {
   return undefined;
 }
 
-/** Extract fuel form prefill values from a parsed e-invoice, or undefined if not a fuel receipt. */
 export function fuelFromInvoice(inv: EInvoice): FuelInvoiceFill | undefined {
   const fuel = inv.items.find(isPositiveFuelItem);
   if (!fuel) return undefined;
@@ -258,7 +246,6 @@ export function fuelFromInvoice(inv: EInvoice): FuelInvoiceFill | undefined {
   return out;
 }
 
-/** Extract date, invoice total, and an item summary note for maintenance / expense forms. */
 export function receiptFromInvoice(inv: EInvoice): ReceiptInvoiceFill {
   return {
     invoiceNumber: inv.invoiceNumber,

@@ -14,10 +14,6 @@ let currentOverrides: { locateFile: typeof locateSelfHostedWasm; wasmBinary?: Ar
 };
 let needsPrepare = true;
 
-/**
- * Configure WASM overrides (e.g. an in-memory wasmBinary in Node tests).
- * Deferred until the first decodeQrCodes() call so zxing-wasm stays lazy-loaded.
- */
 export function prepareQrReader(overrides?: QrReaderOverrides): void {
   currentOverrides = overrides?.wasmBinary
     ? { locateFile: locateSelfHostedWasm, wasmBinary: overrides.wasmBinary }
@@ -25,10 +21,6 @@ export function prepareQrReader(overrides?: QrReaderOverrides): void {
   needsPrepare = true;
 }
 
-/**
- * Decode all QR codes in an image and return each symbol's raw byte payload
- * (preserving Big5 / binary bytes without UTF-8 text conversion).
- */
 export async function decodeQrCodes(image: QrImageSource): Promise<Uint8Array[]> {
   const { prepareZXingModule, purgeZXingModule, readBarcodes } = await import('zxing-wasm/reader');
   if (needsPrepare) {
@@ -36,7 +28,6 @@ export async function decodeQrCodes(image: QrImageSource): Promise<Uint8Array[]>
       await prepareZXingModule({ overrides: currentOverrides, fireImmediately: true });
       needsPrepare = false;
     } catch (err) {
-      // Clear zxing-wasm's cached rejected promise so a retry after network recovery works.
       purgeZXingModule();
       needsPrepare = true;
       throw err;

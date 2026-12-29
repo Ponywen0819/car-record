@@ -101,12 +101,6 @@ export const CSV_COLUMNS: Record<'fuel' | 'maintenance' | 'expenses' | 'vehicles
 
 const yesNo = (b: boolean) => (b ? '是' : '否');
 
-/**
- * Flatten records into CSV-friendly rows (labels instead of keys).
- * Records whose vehicle is not in the given (active) list are dropped — CSV is
- * user-facing, so orphans of deleted vehicles must not appear (the JSON backup
- * keeps everything, faithful to the cache).
- */
 export function csvRows(table: TableName, records: AnyRecord[], vehicles: Vehicle[]): Record<string, unknown>[] {
   const vName = (id: string) => vehicles.find((v) => v.id === id)?.name ?? id;
   const activeIds = new Set(vehicles.map((v) => v.id));
@@ -156,7 +150,6 @@ export function csvRows(table: TableName, records: AnyRecord[], vehicles: Vehicl
   });
 }
 
-/** Calendar events for reminders that have a (estimated) due date and for deadlines. */
 export function buildCalendarEvents(
   vehicle: Vehicle,
   reminders: ReminderStatus[],
@@ -190,7 +183,6 @@ export function exportFileName(what: string, ext: string, today: string): string
   return `car-record-${what}-${today}.${ext}`;
 }
 
-/** Active (non-deleted) records of every table, straight from the cache. */
 export async function readAllTables(db: CarDB): Promise<ExportSnapshot['tables']> {
   const out = {} as Record<TableName, AnyRecord[]>;
   for (const t of TABLES) {
@@ -211,10 +203,6 @@ export function summarizeTables(tables: Partial<ExportSnapshot['tables']>): { to
   return { total, text: parts.join('、') };
 }
 
-/**
- * iOS: the share sheet is the reliable way to save/export from a standalone PWA
- * (SPEC §6: .ics downloads may not work). Falls back to an <a download>.
- */
 export async function shareOrDownload(
   file: File,
   nav: Navigator = navigator,
@@ -225,7 +213,6 @@ export async function shareOrDownload(
       return 'shared';
     } catch (e) {
       if (e instanceof Error && e.name === 'AbortError') return 'cancelled';
-      // fall through to download (e.g. NotAllowedError without a user gesture)
     }
   }
   const url = URL.createObjectURL(file);

@@ -4,7 +4,6 @@ import type { Database } from '../database';
 import { MIGRATIONS } from '../store';
 import { makeApp, mutation, pull, push, testDatabase, vehicle } from './helpers';
 
-/** A Database whose every query fails, like a Postgres server that went away. */
 function brokenDatabase(): Database {
   const fail = async () => {
     throw new Error('connect ECONNREFUSED 127.0.0.1:5432');
@@ -145,7 +144,6 @@ describe('database outages', () => {
   it('reports /healthz 503 when the database stops answering', async () => {
     const { app, testDb } = await makeApp();
     expect((await app.request('/healthz')).status).toBe(200);
-    // a second app whose database dies after startup
     const db = await testDb.open();
     let down = false;
     const flaky: Database = {

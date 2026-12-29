@@ -21,7 +21,7 @@ describe('collectReadings', () => {
     const f2 = fuel({ id: 'f2', date: '2026-02-01', odometer: 11000 });
     const m1 = maint({ id: 'm1', date: '2026-03-01', odometer: 11900 });
     const e1 = expense({ id: 'e1', date: '2026-02-15', odometer: 11500, cost: 100 });
-    const e2 = expense({ id: 'e2', date: '2026-02-16', cost: 100 }); // no odometer → skipped
+    const e2 = expense({ id: 'e2', date: '2026-02-16', cost: 100 });
     const readings = collectReadings({
       vehicle: vehicle({ purchaseDate: '2025-01-01', purchaseOdometer: 10 }),
       fuel: [f1, f2],
@@ -67,26 +67,25 @@ describe('estimateDailyKm', () => {
 
   it('uses readings in the last 90 days when there are >= 2 spanning >= 1 day', () => {
     const readings = [
-      r('2025-01-01', 0), // outside window: would change the rate if used
+      r('2025-01-01', 0),
       r('2026-09-24', 10000),
-      r('2026-10-24', 11500), // 30 days, 1500 km → 50/day
+      r('2026-10-24', 11500),
     ];
     expect(estimateDailyKm(readings, today)).toBeCloseTo(50);
   });
 
   it('includes a reading exactly windowDays ago', () => {
-    const readings = [r('2026-08-25', 10000), r('2026-11-23', 19000)]; // exactly 90 days
+    const readings = [r('2026-08-25', 10000), r('2026-11-23', 19000)];
     expect(estimateDailyKm(readings, today)).toBeCloseTo(100);
   });
 
   it('falls back to all readings when the window has fewer than 2 readings', () => {
-    const readings = [r('2026-01-01', 0), r('2026-11-01', 30400)]; // 304 days
+    const readings = [r('2026-01-01', 0), r('2026-11-01', 30400)];
     expect(estimateDailyKm(readings, today)).toBeCloseTo(100);
   });
 
   it('falls back to all readings when the window readings are all on the same day', () => {
     const readings = [r('2026-06-01', 0), r('2026-11-20', 17200), r('2026-11-20', 17300)];
-    // all: 2026-06-01 → 2026-11-20 = 172 days, 17300 km
     expect(estimateDailyKm(readings, today)).toBeCloseTo(17300 / 172);
   });
 
@@ -124,7 +123,7 @@ describe('estimateOdometer', () => {
   });
 
   it('extrapolates from the last reading at dailyKm', () => {
-    const readings = [r('2026-10-01', 10000), r('2026-11-10', 12000)]; // 40 days, 50/day
+    const readings = [r('2026-10-01', 10000), r('2026-11-10', 12000)];
     const est = estimateOdometer(readings, '2026-11-23');
     expect(est).not.toBeNull();
     expect(est!.dailyKm).toBeCloseTo(50);
@@ -134,7 +133,7 @@ describe('estimateOdometer', () => {
   });
 
   it('rounds the estimate', () => {
-    const readings = [r('2026-11-01', 0), r('2026-11-04', 100)]; // 33.33/day
+    const readings = [r('2026-11-01', 0), r('2026-11-04', 100)];
     const est = estimateOdometer(readings, '2026-11-05')!;
     expect(est.value).toBe(133);
   });
@@ -176,7 +175,7 @@ describe('checkOdometer', () => {
     expect(checkOdometer(2500, '2026-02-15', readings)).toEqual({ ok: true });
     expect(checkOdometer(5000, '2026-04-01', readings)).toEqual({ ok: true });
     expect(checkOdometer(5, '2024-01-01', readings)).toEqual({ ok: true });
-    expect(checkOdometer(2000, '2026-02-15', readings)).toEqual({ ok: true }); // equal is fine
+    expect(checkOdometer(2000, '2026-02-15', readings)).toEqual({ ok: true });
     expect(checkOdometer(1500, '2026-01-01', [])).toEqual({ ok: true });
   });
 
@@ -202,7 +201,6 @@ describe('checkOdometer', () => {
       reason: 'higher_than_next',
       next: readings[3],
     });
-    // reports the lowest later reading
     expect(checkOdometer(9999, '2025-12-01', readings)).toEqual({
       ok: false,
       reason: 'higher_than_next',
@@ -217,13 +215,9 @@ describe('checkOdometer', () => {
   });
 
   it('skips the record being edited', () => {
-    // Editing 'b' (2026-02-01) down to 1500: only conflicts with itself.
     expect(checkOdometer(1500, '2026-02-01', readings, 'b')).toEqual({ ok: true });
-    // Moving 'c' earlier with its own value: would be higher than nothing else conflicting.
     expect(checkOdometer(3000, '2026-02-15', readings, 'c')).toEqual({ ok: true });
-    // Without exclusion the same edit conflicts with itself.
     expect(checkOdometer(1500, '2026-02-15', readings).ok).toBe(false);
-    // Exclusion does not hide other conflicts.
     expect(checkOdometer(500, '2026-02-01', readings, 'b')).toEqual({
       ok: false,
       reason: 'lower_than_previous',

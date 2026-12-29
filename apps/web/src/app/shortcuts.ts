@@ -13,7 +13,6 @@ export interface ShortcutKeyEvent {
 export interface ShortcutOptions {
   onAdd: (kind: AddKind) => void;
   onNavigate: (path: string) => void;
-  /** True while a dialog / menu is open (keys belong to it). */
   isBlocked: () => boolean;
   now?: () => number;
 }
@@ -26,10 +25,6 @@ function isEditable(target: EventTarget | null): boolean {
   return ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName);
 }
 
-/**
- * Desktop keyboard shortcuts: N = new fuel record, G then H/R/S/T/C = go to a page.
- * Returns whether the key was handled (the caller then calls preventDefault).
- */
 export function createShortcutHandler(opts: ShortcutOptions): (e: ShortcutKeyEvent) => boolean {
   const now = opts.now ?? (() => Date.now());
   let prefixAt: number | null = null;

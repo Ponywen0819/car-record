@@ -5,11 +5,6 @@ import { firstRunState, firstRunView } from './firstRun';
 import { OnboardingPage } from './OnboardingPage';
 import { SyncFailedPage } from './SyncFailedPage';
 
-/**
- * What a user with no local vehicle sees on first run. Waits for the first sync
- * instead of inviting a possibly-duplicate vehicle; when the server cannot be
- * reached, explains and offers a way out (retry, token, or proceed offline).
- */
 export function FirstRunGate() {
   const status = useSyncStatus();
   const [proceedOffline, setProceedOffline] = useState(false);

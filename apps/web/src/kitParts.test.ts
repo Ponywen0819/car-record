@@ -1,5 +1,4 @@
 // @vitest-environment node
-// Parts that moved into @ponywen0819/ui-kit 0.4: the local copies (and their CSS) must stay gone.
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';

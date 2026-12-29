@@ -13,7 +13,6 @@ export default defineConfig({
       srcDir: 'src',
       filename: 'sw.ts',
       registerType: 'autoUpdate',
-      // Registered manually in src/app/registerServiceWorker.ts (avoids a workbox-window dependency).
       injectRegister: false,
       includeAssets: ['icons/*.png', 'icons/*.svg'],
       manifest,

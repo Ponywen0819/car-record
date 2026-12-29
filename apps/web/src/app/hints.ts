@@ -1,4 +1,3 @@
-/** Gesture hints: touch wording on the phone, mouse / keyboard wording on desktop. */
 const HINTS = {
   records: {
     touch: '左滑刪除 · 右滑複製 · 長按更多',

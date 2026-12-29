@@ -25,7 +25,6 @@ export const SCAN_MESSAGES: Record<InvoiceScanFailureReason, string> = {
   error: '無法讀取照片，請再試一次',
 };
 
-/** Shared decode + parse + error mapping for Taiwan e-invoice QR photos. */
 export async function scanEInvoice(
   image: Blob,
   decode: QrDecoder = decodeQrCodes,
@@ -51,7 +50,6 @@ export async function scanEInvoice(
   }
 }
 
-/** Decode QR codes from a receipt photo and extract date, total, and item note. */
 export async function scanReceipt(
   image: Blob,
   decode: QrDecoder = decodeQrCodes,

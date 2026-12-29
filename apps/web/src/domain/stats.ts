@@ -4,14 +4,12 @@ import { fuelCost } from './fuel';
 import { compareReadings, type OdometerReading } from './odometer';
 import { alive } from './util';
 
-/** category: 'fuel' | 'maintenance' | ExpenseCategory */
 export interface CostEntry {
   date: string;
   category: string;
   cost: number;
 }
 
-/** Maintenance cost: the record total, else the sum of item costs, else undefined. */
 export function maintenanceCost(m: MaintenanceRecord): number | undefined {
   if (m.cost !== undefined) return m.cost;
   let sum: number | undefined;
@@ -19,11 +17,6 @@ export function maintenanceCost(m: MaintenanceRecord): number | undefined {
   return sum;
 }
 
-/**
- * Every record with a cost > 0 (fuel uses cost, or amount*unitPrice when cost is missing;
- * maintenance uses cost, or the sum of item costs when cost is missing).
- * Ordered fuel, maintenance, expenses (input order within each).
- */
 export function collectCosts(input: {
   fuel: FuelRecord[];
   maintenance: MaintenanceRecord[];
@@ -45,7 +38,6 @@ export interface MonthlyCost {
   byCategory: Record<string, number>;
 }
 
-/** One entry per requested month (zero-filled), in the given order. */
 export function monthlyCosts(entries: CostEntry[], months: string[]): MonthlyCost[] {
   const byMonth = new Map<string, MonthlyCost>();
   const result = months.map((month) => {
@@ -59,14 +51,12 @@ export function monthlyCosts(entries: CostEntry[], months: string[]): MonthlyCos
     m.total += e.cost;
     m.byCategory[e.category] = (m.byCategory[e.category] ?? 0) + e.cost;
   }
-  // Duplicate requested months share one accumulator; return independent copies.
   return result.map((m) => ({ ...m, byCategory: { ...m.byCategory } }));
 }
 
 const inRange = (date: string, range?: { from: string; to: string }) =>
   !range || (date >= range.from && date <= range.to);
 
-/** Totals per category within [from, to] inclusive (all if no range), sorted desc (ties by name). */
 export function costByCategory(
   entries: CostEntry[],
   range?: { from: string; to: string },
@@ -80,7 +70,6 @@ export function costByCategory(
     .sort((a, b) => b.total - a.total || compareISO(a.category, b.category));
 }
 
-/** Total cost / distance driven (max - min odometer) in the range. null if distance is 0. */
 export function costPerKm(
   entries: CostEntry[],
   readings: OdometerReading[],
@@ -94,12 +83,6 @@ export function costPerKm(
   return total / distance;
 }
 
-/**
- * km driven per month, distributing each interval between consecutive readings across the
- * days it spans (linear interpolation). Zero-filled, in the given order.
- * An interval [a, b) covers the days from a (inclusive) to b (exclusive); same-day intervals
- * count in that day's month; decreasing intervals are ignored.
- */
 export function monthlyDistance(readings: OdometerReading[], months: string[]): { month: string; km: number }[] {
   const totals = new Map<string, number>(months.map((m) => [m, 0]));
   const add = (month: string, km: number) => {

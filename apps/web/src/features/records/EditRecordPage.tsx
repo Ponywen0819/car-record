@@ -9,7 +9,6 @@ import { useGoBack } from '../../app/useGoBack';
 import { useIsDesktop } from '../../hooks/useMediaQuery';
 import type { RecordTable } from './recordsModel';
 
-/** /records/:table/:id — full-page edit of a fuel / maintenance / expense record. */
 export function EditRecordPage(props: RouteComponentProps<{ table: string; id: string }>) {
   const { table, id } = props.match.params;
   const { data } = useVehicleContext();

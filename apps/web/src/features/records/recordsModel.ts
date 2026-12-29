@@ -28,7 +28,6 @@ interface RowBase {
   cost?: number;
 }
 
-/** Edit a record in the form dialog (desktop; the phone opens /records/:table/:id). */
 export function editRequest(row: RecordRow): FormRequest {
   switch (row.table) {
     case 'fuel':
@@ -101,7 +100,6 @@ function expenseRow(r: ExpenseRecord): RecordRow {
   };
 }
 
-/** Rows for the records list, newest first (date desc, then createdAt desc). */
 export function toRecordRows(
   data: { fuel: FuelRecord[]; maintenance: MaintenanceRecord[]; expenses: ExpenseRecord[] },
   filter: RecordFilter,
@@ -122,7 +120,6 @@ export interface MonthGroup {
   rows: RecordRow[];
 }
 
-/** Consecutive month groups (rows must already be sorted). */
 export function groupByMonth(rows: RecordRow[]): MonthGroup[] {
   const groups: MonthGroup[] = [];
   for (const row of rows) {

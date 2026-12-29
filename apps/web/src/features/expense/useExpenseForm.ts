@@ -18,7 +18,6 @@ export interface ExpenseFormValues {
   date: string;
   category: ExpenseCategory;
   cost: string;
-  /** Optional for expenses. */
   odometer: string;
   note: string;
   recurring: boolean;

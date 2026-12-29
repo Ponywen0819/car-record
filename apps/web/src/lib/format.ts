@@ -1,4 +1,3 @@
-/** Number parsing / formatting helpers for zh-TW forms. */
 
 const FULL_WIDTH_DIGITS = /[０-９]/g;
 
@@ -13,10 +12,6 @@ function normalize(input: string): string {
     .replace(/[，,\s]/g, '');
 }
 
-/**
- * Parse a user-typed non-negative decimal. undefined = blank, NaN = not a number.
- * Accepts thousand separators, spaces and full-width digits.
- */
 export function parseDecimal(input: string): number | undefined {
   if (isBlank(input)) return undefined;
   const s = normalize(input);
@@ -37,7 +32,6 @@ export function formatMoney(n: number): string {
   return `$${formatNumber(Math.round(n))}`;
 }
 
-/** Value for prefilling an input: no grouping or scientific notation, '' for undefined. */
 export function formatInputNumber(n: number | undefined | null): string {
   if (n === undefined || n === null || !Number.isFinite(n)) return '';
   const s = String(n);
@@ -55,14 +49,12 @@ export function formatInputNumber(n: number | undefined | null): string {
   return neg ? `-${plain}` : plain;
 }
 
-/** '2026-11' → '2026 年 11 月' (or '11月' when short). */
 export function monthLabel(month: string, short = false): string {
   const [y, m] = month.split('-');
   const mm = Number(m);
   return short ? `${mm}月` : `${y} 年 ${mm} 月`;
 }
 
-/** Drop undefined and '' values (keeps 0 / false). */
 export function compact<T extends Record<string, unknown>>(obj: T): T {
   const out: Record<string, unknown> = {};
   for (const [k, v] of Object.entries(obj)) {

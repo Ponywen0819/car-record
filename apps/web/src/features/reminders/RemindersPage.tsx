@@ -6,13 +6,11 @@ import { useExporters } from '../settings/useExporters';
 import { DeadlineItem, ReminderItem } from './ReminderItems';
 import { useIsDesktop } from '../../hooks/useMediaQuery';
 
-/** /reminders — every reminder and deadline (deep link target, SPEC §5.4). */
 export function RemindersPage() {
   const { vehicle, state } = useVehicleContext();
   const sheet = useFormSheet();
   const exporters = useExporters();
   const goBack = useGoBack('/home');
-  // desktop: a top-level page in the top nav, so no back button
   const desktop = useIsDesktop();
 
   return (

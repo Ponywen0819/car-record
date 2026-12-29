@@ -1,8 +1,3 @@
-/**
- * vi.fn() stand-in for src/db/repository. Use with
- *   vi.mock('../../db/repository', () => import('../../test/repoMock'));
- * and `vi.clearAllMocks()` in beforeEach (keeps the implementations).
- */
 import { vi } from 'vitest';
 import type { CarDB } from '../db/db';
 

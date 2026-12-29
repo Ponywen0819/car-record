@@ -183,7 +183,6 @@ function SyncSection() {
   );
 }
 
-/** The way back to the portal on the phone; on desktop the top navigation has it. */
 export function PortalSection() {
   if (useIsDesktop()) return null;
   return (

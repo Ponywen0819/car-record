@@ -17,7 +17,6 @@ export interface SwDeps {
   origin: string;
   caches: CacheStorage;
   fetch: (input: RequestInfo | URL, init?: RequestInit) => Promise<Response>;
-  /** Must never be called by handleInstall — activation is user-gated via SKIP_WAITING (see sw.ts). */
   skipWaiting?: () => Promise<void> | void;
   clientsClaim?: () => Promise<void> | void;
   navTimeoutMs?: number;
@@ -26,7 +25,6 @@ export interface SwDeps {
 export interface SwHandler {
   handleInstall(): Promise<void>;
   handleActivate(): Promise<void>;
-  /** Returns a response promise if intercepted, or null for Network-Only pass-through. */
   handleFetch(request: Request, waitUntil?: (p: Promise<unknown>) => void): Promise<Response> | null;
 }
 
@@ -89,7 +87,6 @@ export function createSwHandler(manifest: readonly ManifestItem[], deps: SwDeps)
       const cache = await caches.open(SHELL_CACHE_NAME);
       await cache.put(shellUrl, res);
     } catch {
-      // Cache write errors (e.g. storage quota) must never break navigation.
     }
   }
 
@@ -109,9 +106,6 @@ export function createSwHandler(manifest: readonly ManifestItem[], deps: SwDeps)
         await cache.put(key, res);
       }),
     );
-    // No skipWaiting here on purpose: the new worker must wait so an open page is never
-    // reloaded under the user. Activation happens via the SKIP_WAITING message (sw.ts)
-    // after the user confirms the update prompt (registerServiceWorker.confirmSwUpdate).
   }
 
   async function handleActivate(): Promise<void> {
@@ -139,9 +133,6 @@ export function createSwHandler(manifest: readonly ManifestItem[], deps: SwDeps)
     request: Request,
     waitUntil?: (p: Promise<unknown>) => void,
   ): Promise<Response> {
-    // Forward the original Request untouched (no init argument) so mode:'navigate' and
-    // redirect:'manual' are preserved — a 302 from an auth proxy arrives as opaqueredirect
-    // and lets the browser perform the full-page redirect naturally.
     const networkPromise = deps.fetch(request);
 
     type RaceOutcome =
@@ -164,7 +155,6 @@ export function createSwHandler(manifest: readonly ManifestItem[], deps: SwDeps)
       );
     });
 
-    // 5xx = the gateway is up but the server isn't: same as offline, so fall through to the cache.
     const serverDown = outcome.kind === 'response' && outcome.response.status >= 500;
     if (outcome.kind === 'response' && !serverDown) {
       if (isCacheableHtml(outcome.response)) {
@@ -178,14 +168,12 @@ export function createSwHandler(manifest: readonly ManifestItem[], deps: SwDeps)
     const cached = await matchShell();
     if (outcome.kind === 'timeout') {
       if (cached) {
-        // Keep the in-flight request attached so late rejections are caught and late 200 HTML refreshes cache.
         const settle = networkPromise
           .then((res) => (isCacheableHtml(res) ? saveShell(res.clone()) : undefined))
           .catch(() => {});
         waitUntil?.(settle);
         return cached;
       }
-      // Nothing cached yet: wait for the network response instead of failing.
       const res = await networkPromise;
       if (isCacheableHtml(res)) {
         const update = saveShell(res.clone());
@@ -211,7 +199,6 @@ export function createSwHandler(manifest: readonly ManifestItem[], deps: SwDeps)
       try {
         await (await caches.open(PRECACHE_NAME)).put(key, res.clone());
       } catch {
-        // Ignore storage write errors.
       }
     }
     return res;
@@ -227,7 +214,6 @@ export function createSwHandler(manifest: readonly ManifestItem[], deps: SwDeps)
       try {
         await (await caches.open(ASSETS_CACHE_NAME)).put(url.href, res.clone());
       } catch {
-        // Ignore storage write errors.
       }
     }
     return res;
@@ -244,7 +230,6 @@ export function createSwHandler(manifest: readonly ManifestItem[], deps: SwDeps)
       return handleNavigate(request, waitUntil);
     }
 
-    // Never serve index.html Cache-First for non-navigate requests.
     if (url.pathname === INDEX_PATH) return null;
 
     const precached = entryByPath.get(url.pathname);

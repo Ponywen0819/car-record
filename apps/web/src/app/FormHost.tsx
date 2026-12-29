@@ -17,11 +17,9 @@ export interface FormHostProps {
   expanded: boolean;
   onExpand: () => void;
   onDirtyChange: (dirty: boolean) => void;
-  /** Close the container; `saved` skips the discard confirmation. */
   onClose: (saved: boolean) => void;
 }
 
-/** Renders the right form for a request, in a sheet or on a page. */
 export function FormHost(props: FormHostProps) {
   const { request, onClose } = props;
   const notify = useNotify();
@@ -55,8 +53,6 @@ export function FormHost(props: FormHostProps) {
     onUndoable,
   };
 
-  // Key new-record forms by vehicle.id so an async vehicle switch right as a sheet opens
-  // resets defaults to the newly selected vehicle instead of leaking the previous vehicle's data.
   switch (request.kind) {
     case 'fuel':
       return <FuelForm key={request.record ? undefined : vehicle.id} {...common} request={request} />;

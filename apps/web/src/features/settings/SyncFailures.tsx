@@ -4,10 +4,8 @@ import type { OutboxEntry } from '../../db/db';
 import { useServices } from '../../app/services';
 import { TABLE_LABELS } from './exportModel';
 
-/** Loose record view — an outbox entry may predate the current schema. */
 type LooseRecord = { id?: string; name?: string; date?: string; label?: string; deletedAt?: number };
 
-/** A human-readable "what failed" line for one outbox entry. */
 export function describeFailedEntry(entry: OutboxEntry): { title: string; error?: string } {
   const r = entry.record as unknown as LooseRecord;
   let ident: string;
@@ -19,17 +17,12 @@ export function describeFailedEntry(entry: OutboxEntry): { title: string; error?
   return { title: `${TABLE_LABELS[entry.table]} · ${ident}${deleted}`, error: error || undefined };
 }
 
-/** Failed outbox entries, live (insertion order by seq). */
 export function useFailedEntries(): OutboxEntry[] {
   const { db } = useServices();
   const entries = useLiveQuery(() => db.outbox.where('status').equals('failed').toArray(), [db]);
   return entries ?? [];
 }
 
-/**
- * Failed-upload details for the Settings sync section: which records could not be pushed,
- * why, and the retry action. Renders nothing when there is nothing failed.
- */
 export function SyncFailures(props: { entries: OutboxEntry[]; onRetry: () => void }) {
   if (props.entries.length === 0) return null;
   return (

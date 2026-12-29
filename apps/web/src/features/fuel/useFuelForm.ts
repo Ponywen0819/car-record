@@ -34,19 +34,15 @@ export type ApplyInvoiceResult = { ok: true } | { ok: false; duplicateOf: FuelRe
 
 export interface UseFuelFormOptions extends EntryFormContext {
   fuelRecords: FuelRecord[];
-  /** Edit this record. */
   record?: FuelRecord;
-  /** Prefill from this record (duplicate): date / odometer become today's defaults. */
   duplicateOf?: FuelRecord;
 }
 
 interface PriceState {
-  /** Most recently typed price fields (max 2); the third is derived. */
   queue: PriceField[];
   derived: PriceField | null;
 }
 
-/** Pure: apply an edit to one of amount / unitPrice / total and re-derive the third. */
 export function applyPriceEdit(
   values: FuelFormValues,
   state: PriceState,
@@ -191,7 +187,6 @@ export function useFuelForm(o: UseFuelFormOptions) {
     }
     if (!guard.allow(odometer, values.date)) return { ok: false, reason: 'warning' };
 
-    // Only solve when at least one price field is blank; never overwrite an explicit 0.
     const solved = unitPrice === undefined || total === undefined ? solvePrice({ amount, unitPrice, total }) : {};
     const legacyPhotos = o.record?.photoIds && o.record.photoIds.length > 0 ? o.record.photoIds : undefined;
     const draft = compact({

@@ -40,9 +40,9 @@ describe('api token', () => {
 
   it('isValidApiToken accepts printable ASCII and rejects non-ASCII / control chars', () => {
     expect(isValidApiToken('abc123-_.~')).toBe(true);
-    expect(isValidApiToken('')).toBe(true); // blank = clear the token
-    expect(isValidApiToken('中文')).toBe(false); // non-Latin1 would throw / garble the header
-    expect(isValidApiToken('abc\n')).toBe(false); // control char
+    expect(isValidApiToken('')).toBe(true);
+    expect(isValidApiToken('中文')).toBe(false);
+    expect(isValidApiToken('abc\n')).toBe(false);
   });
 });
 

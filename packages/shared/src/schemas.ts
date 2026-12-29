@@ -1,15 +1,6 @@
 import { z } from 'zod';
 
-// ---------------------------------------------------------------------------
-// Primitives
-// ---------------------------------------------------------------------------
 
-/**
- * Format-only on purpose: calendar validity is enforced at the entry-form boundary
- * (formKit.isValidISODate), not here. Push/pull and backup import must keep accepting
- * dates written before that check (or by another client) so existing records stay
- * editable and round-trip instead of dead-locking.
- */
 export const isoDateSchema = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Expected YYYY-MM-DD');
 const nonNeg = z.number().finite().nonnegative();
 const positive = z.number().finite().positive();
@@ -29,17 +20,7 @@ export type ExpenseCategory = (typeof EXPENSE_CATEGORY_KEYS)[number];
 export const DEADLINE_KIND_KEYS = ['insurance', 'inspection', 'license', 'tax', 'fuel_fee', 'other'] as const;
 export type DeadlineKind = (typeof DEADLINE_KIND_KEYS)[number];
 
-// ---------------------------------------------------------------------------
-// Sync metadata shared by every record
-// ---------------------------------------------------------------------------
 
-/**
- * Every synced record carries these fields.
- * - id: UUID v7 generated on the client.
- * - createdAt / updatedAt: client epoch ms.
- * - deletedAt: soft delete. Deleting/restoring is just an upsert with/without deletedAt.
- * - rev: assigned by the server on every applied change; clients never set it meaningfully.
- */
 export const baseRecordSchema = z.object({
   id: z.string().min(1),
   createdAt: z.number().int(),
@@ -54,14 +35,10 @@ const entryCommon = vehicleScoped.extend({
   date: isoDateSchema,
   cost: nonNeg.optional(),
   note: z.string().optional(),
-  /** Taiwan e-invoice track + number, e.g. 'QZ87654321'. */
   invoiceNumber: z.string().regex(/^[A-Z]{2}\d{8}$/).optional(),
   photoIds: z.array(z.string().min(1)).optional(),
 });
 
-// ---------------------------------------------------------------------------
-// Tables
-// ---------------------------------------------------------------------------
 
 export const vehicleSchema = baseRecordSchema.extend({
   name: z.string().min(1),
@@ -90,12 +67,10 @@ export const maintenanceRecordSchema = entryCommon.extend({
 
 export const fuelRecordSchema = entryCommon.extend({
   odometer: nonNeg,
-  /** Litres, or kWh for EVs. */
   amount: positive,
   unitPrice: nonNeg.optional(),
   isFull: z.boolean(),
   station: z.string().optional(),
-  /** e.g. '92' | '95' | '98' | 'diesel' — free text so EV chargers etc. also fit. */
   grade: z.string().optional(),
 });
 
@@ -113,7 +88,6 @@ export const reminderRuleSchema = vehicleScoped
     everyKm: positive.optional(),
     everyMonths: positiveInt.optional(),
     enabled: z.boolean(),
-    /** Snooze: the reminder is treated as not due until these are reached. */
     snoozeUntilDate: isoDateSchema.optional(),
     snoozeUntilOdometer: nonNeg.optional(),
   })
@@ -127,7 +101,6 @@ export const deadlineSchema = vehicleScoped.extend({
   label: z.string().min(1),
   dueDate: isoDateSchema,
   remindDaysBefore: z.number().int().nonnegative(),
-  /** When set, completing the deadline rolls dueDate forward by this many months. */
   repeatEveryMonths: positiveInt.optional(),
   note: z.string().optional(),
 });
@@ -163,9 +136,6 @@ export interface TableRecordMap {
 }
 export type AnyRecord = TableRecordMap[TableName];
 
-// ---------------------------------------------------------------------------
-// Sync protocol (see SPEC.md §4.5)
-// ---------------------------------------------------------------------------
 
 export const PUSH_MAX_MUTATIONS = 500;
 export const PULL_DEFAULT_LIMIT = 500;
@@ -175,7 +145,6 @@ const mutationVariants = TABLES.map((t) =>
   z.object({ mutationId: z.string().min(1), table: z.literal(t), record: recordSchemas[t] }),
 );
 
-/** A mutation is always an upsert of the full record (deletes are upserts with deletedAt). */
 export const mutationSchema = z.discriminatedUnion(
   'table',
   mutationVariants as unknown as [(typeof mutationVariants)[number], ...(typeof mutationVariants)[number][]],
@@ -191,7 +160,6 @@ export const PUSH_STATUSES = ['applied', 'duplicate', 'rejected'] as const;
 export const pushResultSchema = z.object({
   mutationId: z.string(),
   status: z.enum(PUSH_STATUSES),
-  /** Server revision of the record after this mutation (applied / duplicate). */
   rev: z.number().int().optional(),
   error: z.string().optional(),
 });
@@ -209,15 +177,9 @@ export type Change = { [T in TableName]: { table: T; record: TableRecordMap[T] }
 
 export const pullResponseSchema = z.object({
   changes: z.array(changeSchema),
-  /** Highest rev included in `changes` (or the request's `since` if empty). Pass back as `since`. */
   cursor: z.number().int().nonnegative(),
   hasMore: z.boolean(),
-  /**
-   * Identifies the history behind `cursor` (the mutation that produced that rev). Pass back as
-   * `at`; if the database was restored from a backup it no longer matches.
-   */
   cursorId: z.string().optional(),
-  /** `since` / `at` don't belong to this database: the client must reconcile from 0. */
   reset: z.boolean().optional(),
 });
 export type PullResponse = z.infer<typeof pullResponseSchema> & { changes: Change[] };

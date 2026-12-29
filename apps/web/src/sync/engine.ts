@@ -1,41 +1,3 @@
-/**
- * Sync engine contract (SPEC.md §4.5). Owned by the sync workstream.
- *
- * syncNow():
- *   1. Push pending outbox entries in seq order, in batches (PUSH_MAX_MUTATIONS).
- *      - 'applied' | 'duplicate' → delete the outbox entry; set `rev` on the cached record
- *        unless a newer outbox entry for the same record exists.
- *      - 'rejected' → status 'failed', lastError = error. Not retried automatically.
- *      - network error / 5xx → keep pending, attempts++, exponential backoff
- *        (1s, 2s, 4s … capped at 5 min) before the next automatic attempt.
- *      - 401 → state 'error', lastError 'unauthorized'.
- *      - redirect (auth proxy session expired) → state 'error', lastError 'login-required'.
- *   2. Pull: GET {baseUrl}/api/sync/pull?since=<cursor>&limit=… until hasMore is false.
- *      Put each changed record into the cache EXCEPT records that still have a pending or
- *      failed outbox entry (unsynced local intent wins until it is resolved).
- *      Save the cursor (and its cursorId, sent back as `at`) in meta. A `reset` response
- *      (database restored from a backup) reconciles from 0 and re-uploads what it lacks.
- *   Concurrent calls share the in-flight run. Never throws: errors go into the status.
- *
- * start(): sync on start, on window 'online', on document 'visibilitychange' → visible,
- *   every intervalMs (default 5 min) while started, and debounceMs (default 2 s) after a
- *   `localWrites` 'write' event. stop() removes all of it.
- *
- * Status: 'offline' when online() is false or the fetch failed at network level;
- *   'syncing' while running; 'error' after a non-network failure; else 'idle'.
- *   `pending` / `failed` = outbox counts by status.
- *   Requests send `Authorization: Bearer <token>` when getToken() returns a value.
- *
- * Implementation notes (beyond the contract):
- * - Backoff only gates AUTOMATIC triggers (interval, debounced writes, visibility). A retry
- *   timer fires after backoffDelay(n) while started. `syncNow()` called directly always
- *   attempts; the window 'online' event cancels the backoff and syncs immediately.
- * - An automatic trigger that arrives while a run is in flight schedules one follow-up run
- *   after it, so a write made mid-sync is not left waiting for the next interval.
- * - A batch-level 4xx on push (other than 401) marks that batch 'failed' (no endless retry).
- * - Pull stores server records as-is after a light shape check (table known, record.id),
- *   so additive schema changes on the server do not stall sync on older clients.
- */
 import {
   PULL_DEFAULT_LIMIT,
   PUSH_MAX_MUTATIONS,
@@ -60,7 +22,6 @@ export interface SyncStatus {
 
 export interface SyncEngineOptions {
   db: CarDB;
-  /** '' = same origin. */
   baseUrl?: string;
   fetch?: typeof fetch;
   getToken?: () => string | undefined;
@@ -76,12 +37,7 @@ export interface SyncEngine {
   start(): void;
   stop(): void;
   getStatus(): SyncStatus;
-  /** Called immediately with the current status, then on every change. Returns unsubscribe. */
   subscribe(listener: (status: SyncStatus) => void): () => void;
-  /**
-   * Move failed outbox entries back to pending and sync. Entries whose cached record is
-   * already newer (superseded locally or by a pull) are dropped instead of replayed.
-   */
   retryFailed(): Promise<SyncStatus>;
 }
 
@@ -91,17 +47,12 @@ export const BACKOFF_BASE_MS = 1_000;
 export const BACKOFF_MAX_MS = 5 * 60_000;
 const REQUEST_TIMEOUT_MS = 60_000;
 
-/** Delay before the n-th automatic retry after n consecutive failures: 1s, 2s, 4s … ≤ 5 min. */
 export function backoffDelay(failures: number): number {
   if (failures <= 0) return 0;
   return Math.min(BACKOFF_BASE_MS * 2 ** (failures - 1), BACKOFF_MAX_MS);
 }
 
-// ---------------------------------------------------------------------------
-// Failures
-// ---------------------------------------------------------------------------
 
-/** Why a run stopped early. `retry` = transient: back off and try again. */
 class SyncFailure extends Error {
   constructor(
     readonly kind: 'network' | 'unauthorized' | 'server' | 'invalid',
@@ -157,7 +108,6 @@ export function createSyncEngine(options: SyncEngineOptions): SyncEngine {
   let debounceTimer: ReturnType<typeof setTimeout> | null = null;
   let retryTimer: ReturnType<typeof setTimeout> | null = null;
 
-  // ---- status ------------------------------------------------------------------------
 
   function snapshot(): SyncStatus {
     const s: SyncStatus = { state: status.state, pending: status.pending, failed: status.failed };
@@ -177,7 +127,6 @@ export function createSyncEngine(options: SyncEngineOptions): SyncEngine {
       try {
         l(snap);
       } catch {
-        // A faulty listener must not break sync.
       }
     }
   }
@@ -195,11 +144,9 @@ export function createSyncEngine(options: SyncEngineOptions): SyncEngine {
       }
       setStatus(patch);
     } catch {
-      // DB closed / unavailable: keep the last known counts.
     }
   }
 
-  // ---- HTTP --------------------------------------------------------------------------
 
   async function request(path: string, init: RequestInit = {}): Promise<Response> {
     const headers = new Headers(init.headers);
@@ -210,8 +157,6 @@ export function createSyncEngine(options: SyncEngineOptions): SyncEngine {
       res = await doFetch(`${baseUrl}${path}`, {
         ...init,
         headers,
-        // The server never redirects /api: a redirect is the auth proxy asking for a new login.
-        // Following it would fail CORS and look like being offline.
         redirect: 'manual',
         signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
       });
@@ -234,7 +179,6 @@ export function createSyncEngine(options: SyncEngineOptions): SyncEngine {
     }
   }
 
-  // ---- push --------------------------------------------------------------------------
 
   async function bumpAttempts(seqs: number[]): Promise<void> {
     await db.outbox
@@ -273,7 +217,6 @@ export function createSyncEngine(options: SyncEngineOptions): SyncEngine {
       }
 
       if (!res.ok) {
-        // Whole batch refused (4xx other than 401): mark failed so it is not retried forever.
         const text = await res.text().catch(() => '');
         const error = `HTTP ${res.status}${text ? `: ${text.slice(0, 200)}` : ''}`;
         await db.outbox
@@ -317,7 +260,6 @@ export function createSyncEngine(options: SyncEngineOptions): SyncEngine {
           });
           continue;
         }
-        // applied | duplicate
         await db.outbox.delete(seq);
         if (result.rev === undefined) continue;
         const newer = await db.outbox
@@ -335,7 +277,6 @@ export function createSyncEngine(options: SyncEngineOptions): SyncEngine {
     });
   }
 
-  // ---- pull --------------------------------------------------------------------------
 
   interface Page {
     changes: { table: TableName; record: AnyRecord }[];
@@ -397,10 +338,6 @@ export function createSyncEngine(options: SyncEngineOptions): SyncEngine {
 
       await db.transaction('rw', [db.outbox, db.meta, ...recordTables], async () => {
         for (const { table: tableName, record } of page.changes) {
-          // Local-first: any unsynced intent (pending OR failed) for this record wins, so
-          // the remote edit is skipped — and the cursor below still advances past it, so a
-          // skipped remote version is never re-fetched. Accepted client-side limitation;
-          // see SPEC §4.5「本機變更優先」.
           if (await hasLocalIntent(tableName, record.id)) continue;
           const table = db.tableFor(tableName);
           const cached = await table.get(record.id);
@@ -416,12 +353,6 @@ export function createSyncEngine(options: SyncEngineOptions): SyncEngine {
     }
   }
 
-  /**
-   * The server database was restored from a backup (or emptied), so cached revs and the cursor
-   * mean nothing. Read it all again; whatever it lacks, or holds an older version of, is queued
-   * for upload, and everything else takes the server's copy. Nothing changes until every page
-   * has arrived, so an interrupted run simply starts over.
-   */
   async function reconcile(): Promise<void> {
     const remote = new Map<string, Page['changes'][number]>();
     let page = await fetchPage(0, undefined);
@@ -451,7 +382,6 @@ export function createSyncEngine(options: SyncEngineOptions): SyncEngine {
     await push();
   }
 
-  // ---- run ---------------------------------------------------------------------------
 
   async function run(): Promise<SyncStatus> {
     if (!online()) {
@@ -489,7 +419,7 @@ export function createSyncEngine(options: SyncEngineOptions): SyncEngine {
     if (inFlight) return inFlight;
     if (online()) setStatus({ state: 'syncing' });
     const p = run()
-      .catch(() => snapshot()) // run() already reports errors; this is belt and braces
+      .catch(() => snapshot())
       .finally(() => {
         inFlight = null;
         if (rerunRequested) {
@@ -501,9 +431,7 @@ export function createSyncEngine(options: SyncEngineOptions): SyncEngine {
     return p;
   }
 
-  // ---- automatic triggers ------------------------------------------------------------
 
-  /** Automatic sync: respects backoff, coalesces with an in-flight run. */
   function autoSync(): void {
     if (!started || retryTimer !== null) return;
     if (inFlight) {
@@ -586,9 +514,6 @@ export function createSyncEngine(options: SyncEngineOptions): SyncEngine {
         const stale: number[] = [];
         const retry: number[] = [];
         for (const e of failed) {
-          // Defense in depth: never replay a payload the cache has already superseded.
-          // Enqueue-time replacement usually removes such entries; this catches legacy
-          // entries and versions that arrived from another device in the meantime.
           const cached = await db.tableFor(e.table).get(e.recordId);
           if (cached && cached.updatedAt > e.record.updatedAt) stale.push(e.seq!);
           else retry.push(e.seq!);
@@ -601,7 +526,6 @@ export function createSyncEngine(options: SyncEngineOptions): SyncEngine {
           });
       });
     } catch {
-      // fall through: syncNow reports the state
     }
     if (inFlight) await inFlight;
     return syncNow();

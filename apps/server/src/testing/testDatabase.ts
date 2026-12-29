@@ -4,31 +4,20 @@ import pg from 'pg';
 import { createPgDatabase, type Database } from '../database';
 import { pgliteDatabase } from './pglite';
 
-/**
- * A throw-away Postgres schema for one test.
- *
- * - Default: an in-process PGlite instance shared by the test file; every test gets its own schema.
- * - With TEST_DATABASE_URL set (CI): a real Postgres server; every test gets its own schema and
- *   connects through node-postgres exactly like production does.
- */
 export interface TestDatabase {
   kind: 'pglite' | 'postgres';
   schema: string;
-  /** Open a new handle to this test's schema, like a freshly started server process would. */
   open(): Promise<Database>;
-  /** Close every handle opened here and drop the schema. */
   dispose(): Promise<void>;
 }
 
 let sharedPglite: Promise<PGlite> | undefined;
 
 function getPglite(): Promise<PGlite> {
-  // int8 (oid 20) → JS number, same as the production node-postgres type parser.
   sharedPglite ??= PGlite.create({ parsers: { 20: Number } });
   return sharedPglite;
 }
 
-/** Close the per-file PGlite instance (call from afterAll). */
 export async function closeSharedPglite(): Promise<void> {
   const p = sharedPglite;
   sharedPglite = undefined;
@@ -68,7 +57,6 @@ export async function createTestDatabase(): Promise<TestDatabase> {
     kind: 'pglite',
     schema,
     async open() {
-      // PGlite is a single connection and tests in a file run one at a time.
       await lite.exec(`SET search_path TO "${schema}"`);
       const db = pgliteDatabase(lite);
       handles.push(db);

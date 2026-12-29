@@ -44,7 +44,6 @@ describe('useReminderRuleForm', () => {
     expect(res).toEqual({ ok: false, reason: 'invalid' });
     expect(result.current.errors.everyKm).toBe('里程或月數至少填一個');
 
-    // Filling everyMonths clears the cross-field error on everyKm
     act(() => result.current.setField('everyMonths', '6'));
     expect(result.current.errors.everyKm).toBeUndefined();
   });
@@ -74,7 +73,6 @@ describe('useReminderRuleForm', () => {
       }),
     );
     expect(result.current.itemOptions.some((o) => o.value === 'engine_oil')).toBe(true);
-    // Snooze expired on 2026-11-10 vs today 2026-11-23
     expect(result.current.snoozed).toBe(false);
   });
 

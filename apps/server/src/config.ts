@@ -4,19 +4,11 @@ import { fileURLToPath } from 'node:url';
 
 export interface ServerConfig {
   port: number;
-  /** postgres:// or postgresql:// connection string (required). */
   databaseUrl: string;
   apiToken?: string;
-  /** undefined = don't serve static files (API only). */
   staticDir?: string;
 }
 
-/**
- * Default location of the web build, relative to the running module.
- * Both `src/main.ts` (tsx dev) and `dist/main.js` (bundle) sit one level below the server
- * package root, so `../../web/dist` is the monorepo's apps/web/dist in both cases.
- * A `../public` directory next to the bundle (container layout) wins if it has an index.html.
- */
 function defaultStaticDir(moduleUrl: string): string {
   const moduleDir = path.dirname(fileURLToPath(moduleUrl));
   const candidates = [path.resolve(moduleDir, '../../web/dist'), path.resolve(moduleDir, '../public')];

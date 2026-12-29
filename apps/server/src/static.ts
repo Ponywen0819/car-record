@@ -31,7 +31,6 @@ const MIME: Record<string, string> = {
 const NO_CACHE_FILES = new Set(['index.html', 'sw.js', 'registerSW.js', 'manifest.webmanifest']);
 const IMMUTABLE = 'public, max-age=31536000, immutable';
 
-/** Cache-Control for a file path relative to the static root (posix separators, no leading slash). */
 export function cacheControlFor(rel: string): string {
   const base = rel.split('/').pop() ?? '';
   if (NO_CACHE_FILES.has(base) || /^workbox-.*\.js$/.test(base)) return 'no-cache';
@@ -43,13 +42,11 @@ async function fileResponse(c: Context, root: string, rel: string): Promise<Resp
   const abs = path.resolve(root, rel);
   if (abs !== root && !abs.startsWith(root + path.sep)) return null;
   try {
-    // Read metadata and bytes from the same file even if a deployment replaces the path.
     const file = await fs.open(abs, constants.O_RDONLY | constants.O_NONBLOCK);
     try {
       const stat = await file.stat({ bigint: true });
       if (!stat.isFile()) return null;
 
-      // A metadata-based validator shared by the plain and compressed representations.
       const version = [stat.ino, stat.size, stat.mtimeNs, stat.ctimeNs].map((part) => part.toString(16)).join('-');
       const tag = `"${version}"`;
       const relPosix = path.relative(root, abs).split(path.sep).join('/');
@@ -78,10 +75,6 @@ async function fileResponse(c: Context, root: string, rel: string): Promise<Resp
   }
 }
 
-/**
- * GET/HEAD handler serving `staticDir`, with SPA fallback to index.html for paths whose last
- * segment has no file extension. Returns null when nothing matched (caller sends 404).
- */
 export async function serveStatic(c: Context, staticDir: string): Promise<Response | null> {
   const root = path.resolve(staticDir);
   let pathname: string;
@@ -91,7 +84,6 @@ export async function serveStatic(c: Context, staticDir: string): Promise<Respon
     return null;
   }
   if (pathname.includes('\0')) return null;
-  // Normalise separators so "..\\" cannot sneak past on Windows; containment is re-checked in fileResponse.
   const segments = pathname.replace(/\\/g, '/').split('/').filter(Boolean);
   if (segments.some((s) => s === '..')) return null;
   const rel = segments.join('/') || 'index.html';
@@ -100,6 +92,6 @@ export async function serveStatic(c: Context, staticDir: string): Promise<Respon
   if (direct) return direct;
 
   const last = segments.at(-1) ?? '';
-  if (last.includes('.')) return null; // looks like a file → real 404, never index.html
+  if (last.includes('.')) return null;
   return fileResponse(c, root, 'index.html');
 }

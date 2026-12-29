@@ -48,7 +48,6 @@ function initialValues(r?: Vehicle): VehicleFormValues {
   };
 }
 
-/** Vehicle create/edit. Creating also creates the default reminder rules (SPEC §2.5). */
 export function useVehicleForm(o: UseVehicleFormOptions) {
   const form = useFormState(() => initialValues(o.record));
   const { values, setErrors } = form;

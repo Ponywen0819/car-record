@@ -5,7 +5,6 @@ interface State {
   error: Error | null;
 }
 
-/** Last-resort screen instead of a blank page; data stays safe in IndexedDB. */
 export class ErrorBoundary extends Component<{ children: ReactNode }, State> {
   override state: State = { error: null };
 

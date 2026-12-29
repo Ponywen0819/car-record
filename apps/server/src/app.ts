@@ -18,25 +18,18 @@ import { Store } from './store';
 import { serveStatic } from './static';
 
 export interface CreateAppOptions {
-  /** Postgres connection (node-postgres pool in production, PGlite in tests). Closed by close(). */
   database: Database;
-  /** When non-empty, every /api/* request needs `Authorization: Bearer <apiToken>`. */
   apiToken?: string;
-  /** Built web app (index.html, assets/, sw.js…). When unset, only API + /healthz are served. */
   staticDir?: string;
-  /** Clock (epoch ms) used for audit timestamps; injectable for tests. */
   now?: () => number;
 }
 
 export interface ServerApp {
   app: Hono;
-  /** Underlying storage (exposed for tests and maintenance tooling). */
   store: Store;
-  /** Close the database. The Hono app must not be used afterwards. */
   close(): Promise<void>;
 }
 
-/** Generous cap on push bodies: 500 mutations of small JSON records fit easily. */
 export const PUSH_MAX_BYTES = 10 * 1024 * 1024;
 const NON_NEG_INT_RE = /^\d+$/;
 
@@ -62,7 +55,6 @@ function parseNonNegInt(raw: string | undefined, fallback: number): number | nul
   return Number.isSafeInteger(n) ? n : null;
 }
 
-/** True when any string inside a parsed value is something Postgres cannot store: U+0000 or a lone surrogate. */
 function hasBadString(v: unknown): boolean {
   const bad = (s: string) => s.includes('\0') || /\p{Surrogate}/u.test(s);
   if (typeof v === 'string') return bad(v);
@@ -75,7 +67,6 @@ function hasBadString(v: unknown): boolean {
   return false;
 }
 
-/** Create the app; runs pending database migrations first (rejects if Postgres is unreachable). */
 export async function createApp(opts: CreateAppOptions): Promise<ServerApp> {
   const store = await Store.open(opts.database, opts.now);
   const apiToken = opts.apiToken || undefined;
@@ -93,7 +84,6 @@ export async function createApp(opts: CreateAppOptions): Promise<ServerApp> {
     }
   });
 
-  // --- auth -----------------------------------------------------------------
   if (apiToken) {
     app.use('/api/*', async (c, next) => {
       const header = c.req.header('Authorization') ?? '';
@@ -103,12 +93,10 @@ export async function createApp(opts: CreateAppOptions): Promise<ServerApp> {
     });
   }
 
-  // --- sync -----------------------------------------------------------------
   app.post(
     '/api/sync/push',
     bodyLimit({ maxSize: PUSH_MAX_BYTES, onError: (c) => jsonError(c, 413, 'Request body too large') }),
     async (c) => {
-      // Cross-site forms can't send this type without a CORS preflight, which we never grant.
       if (!c.req.header('Content-Type')?.startsWith('application/json')) {
         return jsonError(c, 415, 'Content-Type must be application/json');
       }
@@ -132,7 +120,6 @@ export async function createApp(opts: CreateAppOptions): Promise<ServerApp> {
       raw.forEach((item, i) => {
         const parsed = mutationSchema.safeParse(item);
         if (parsed.success && hasBadString(parsed.data)) {
-          // Reject this one instead of letting Postgres fail (and endlessly retry) the whole batch.
           results[i] = { mutationId: parsed.data.mutationId, status: 'rejected', error: 'NUL characters and unpaired surrogates are not allowed' };
         } else if (parsed.success) {
           valid.push(parsed.data as Mutation);
@@ -165,11 +152,9 @@ export async function createApp(opts: CreateAppOptions): Promise<ServerApp> {
     return c.json(page satisfies PullResponse);
   });
 
-  // Unknown API routes: JSON 404, never the SPA fallback.
   app.all('/api', (c) => jsonError(c, 404, 'Not found'));
   app.all('/api/*', (c) => jsonError(c, 404, 'Not found'));
 
-  // --- static web app ------------------------------------------------------------
   if (opts.staticDir) {
     const staticDir = opts.staticDir;
     app.get('*', async (c, next) => {

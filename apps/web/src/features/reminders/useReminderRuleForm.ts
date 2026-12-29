@@ -18,7 +18,6 @@ export interface UseReminderRuleFormOptions {
   db: CarDB;
   vehicle: Vehicle;
   record?: ReminderRule;
-  /** itemKeys that already have a rule (to suggest a new one). */
   existingKeys: string[];
   today?: string;
   currentOdometer?: number | null;
@@ -131,7 +130,6 @@ export function useReminderRuleForm(o: UseReminderRuleFormOptions) {
         everyMonths,
         enabled: values.enabled,
       }),
-      // Explicit keys so clearing a snooze also works with merge-style updates.
       snoozeUntilDate: keepSnooze ? o.record?.snoozeUntilDate : undefined,
       snoozeUntilOdometer: keepSnooze ? o.record?.snoozeUntilOdometer : undefined,
     };

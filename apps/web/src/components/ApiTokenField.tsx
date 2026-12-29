@@ -4,12 +4,6 @@ import { useServices } from '../app/services';
 import { useNotify } from '../app/useNotify';
 import { getApiToken, isValidApiToken, setApiToken } from '../app/prefs';
 
-/**
- * API token input (only needed when the server has API_TOKEN configured — SPEC §4.2).
- * Saving persists it locally and re-runs sync immediately, so a wrong/missing token
- * shows its effect right away. Shared by Settings (同步 section) and the first-run
- * sync-failed page.
- */
 export function ApiTokenField() {
   const { engine } = useServices();
   const notify = useNotify();

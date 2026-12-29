@@ -21,11 +21,6 @@ export function setApiToken(token: string): void {
   writeStorage(KEY_API_TOKEN, t ? t : null);
 }
 
-/**
- * True when `s` can safely travel in an `Authorization: Bearer <s>` header: only
- * printable ASCII. Non-Latin1 or control characters would throw or garble the
- * request, so the input field rejects them. Blank is valid (it means "no token").
- */
 export function isValidApiToken(s: string): boolean {
   return /^[\x20-\x7E]*$/.test(s);
 }

@@ -1,19 +1,7 @@
 import type { Change, Mutation, PullResponse, TableName } from '@car-record/shared';
 import type { Database, Queryable } from './database';
 
-/**
- * Postgres storage for the sync protocol.
- *
- * Model: one generic `records` table keyed by (table_name, id) holding the full record as JSONB.
- * Every applied mutation takes the next value of a single global, monotonically increasing
- * `rev` counter (the `meta` row 'rev'). The counter row is locked (SELECT … FOR UPDATE) for the
- * whole push transaction, so concurrent pushes are serialised: revs are gap-free, each batch is
- * contiguous, and a rev only becomes visible to pull once every lower rev is committed —
- * which is what lets clients use the last seen rev as their cursor.
- * (A SEQUENCE would not guarantee that last property.)
- */
 
-/** Ordered list of migrations; each is a list of single statements. Never edit a shipped one. */
 export const MIGRATIONS: readonly (readonly string[])[] = [
   [
     `CREATE TABLE meta (
@@ -66,10 +54,6 @@ export interface HistoryEntry {
   replacedAt: number;
 }
 
-/**
- * Bring the current schema (search_path) up to date. Safe when several server processes start
- * at once: everything runs in one transaction behind a per-schema advisory lock.
- */
 export async function migrate(db: Database): Promise<void> {
   await db.transaction(async (tx) => {
     await tx.query('SELECT pg_advisory_xact_lock(hashtext(current_schema()))');
@@ -93,21 +77,15 @@ export class Store {
     private readonly now: () => number,
   ) {}
 
-  /** Run migrations, then return a ready store. */
   static async open(db: Database, now: () => number = Date.now): Promise<Store> {
     await migrate(db);
     return new Store(db, now);
   }
 
-  /** Cheap liveness check for /healthz. */
   async ping(): Promise<void> {
     await this.db.query('SELECT 1');
   }
 
-  /**
-   * Apply already-validated mutations in ONE transaction, in order.
-   * Already-seen mutationIds (including repeats inside the same batch) are reported as duplicates.
-   */
   async applyMutations(mutations: readonly Mutation[]): Promise<ApplyResult[]> {
     if (mutations.length === 0) return [];
     return this.db.transaction(async (tx: Queryable) => {
@@ -149,7 +127,6 @@ export class Store {
     });
   }
 
-  /** The mutation that produced `rev`; every rev ever handed out has exactly one. */
   private async mutationAt(rev: number): Promise<string | undefined> {
     const { rows } = await this.db.query<{ mutation_id: string }>(
       'SELECT mutation_id FROM applied_mutations WHERE rev = $1',
@@ -160,7 +137,6 @@ export class Store {
 
   async pull(since: number, limit: number, at?: string): Promise<PullResponse> {
     if (since > 0) {
-      // Missing = the client is ahead of us; different = revs were re-issued after a restore.
       const known = await this.mutationAt(since);
       if (known === undefined || (at !== undefined && at !== known)) {
         return { changes: [], cursor: 0, hasMore: false, reset: true };
@@ -177,7 +153,6 @@ export class Store {
     return { changes, cursor, hasMore, cursorId: await this.mutationAt(cursor) };
   }
 
-  /** Previous versions of a record (oldest first) — the LWW audit trail. */
   async history(table: TableName, id: string): Promise<HistoryEntry[]> {
     const { rows } = await this.db.query<{ data: Record<string, unknown>; rev: number; replaced_at: number }>(
       'SELECT data, rev, replaced_at FROM record_history WHERE table_name = $1 AND id = $2 ORDER BY rev ASC',

@@ -3,7 +3,6 @@ import { useActionSheet, useConfirm } from '@ponywen0819/ui-kit';
 
 const TITLE = '要捨棄尚未儲存的內容嗎？';
 
-/** Ask before discarding unsaved form changes: action sheet on phone, confirm dialog on desktop. */
 export function useDiscardGuard(desktop: boolean): (dirty: boolean) => Promise<boolean> {
   const presentSheet = useActionSheet();
   const confirm = useConfirm();

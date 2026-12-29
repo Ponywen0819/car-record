@@ -1,7 +1,3 @@
-/**
- * Small, contract-faithful stand-ins for src/domain functions, used by UI view-model tests
- * via `vi.mock('../../domain', ...)` so UI tests don't depend on the (parallel) domain work.
- */
 import type { Deadline, ReminderRule, Vehicle } from '@car-record/shared';
 import type {
   OdometerCheck,

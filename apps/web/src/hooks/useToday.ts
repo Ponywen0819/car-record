@@ -1,7 +1,6 @@
 import { useEffect, useState } from 'react';
 import { todayISO } from '../domain';
 
-/** Today's local date; refreshes when the app returns to the foreground or the day changes. */
 export function useToday(): string {
   const [today, setToday] = useState(() => todayISO());
   useEffect(() => {

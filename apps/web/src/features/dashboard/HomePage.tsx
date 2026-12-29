@@ -187,12 +187,10 @@ export function HomePage() {
       header={
         <PageHeader
           title="首頁"
-          // desktop: the sync chip lives in the top nav
           end={
             desktop ? null : (
               <SyncChip
                 status={status}
-                // failed uploads need the details page — a plain sync would be a no-op
                 onTap={status.failed > 0 ? () => history.push('/settings') : () => void engine.syncNow()}
               />
             )

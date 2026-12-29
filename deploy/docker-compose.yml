@@ -1,34 +1,3 @@
-# Push-based deployment on the home host (which keeps a git clone of this repo, e.g. /root/car-record):
-#   CI tag vX.Y.Z (.github/workflows/docker-publish.yml) -> builds & pushes image -> SSHes to host -> runs deploy/deploy.sh vX.Y.Z
-#   Manual deploy / rollback on the host: /root/car-record/deploy/deploy.sh vX.Y.Z
-#
-# If the GitHub package is private, log in once first:
-#   echo <PAT with read:packages> | docker login ghcr.io -u Ponywen0819 --password-stdin
-#
-# To build locally instead of pulling: docker compose up -d --build
-#
-# Database: your existing Postgres (12+). Create a dedicated database once, e.g.
-#   CREATE ROLE car_record LOGIN PASSWORD 'change-me';
-#   CREATE DATABASE car_record OWNER car_record;
-# Tables are created / migrated automatically on startup.
-# All data lives in Postgres; back up with: pg_dump "$DATABASE_URL" > car-record.sql
-#
-# Settings go in deploy/.env on the host (cp .env.example .env && chmod 600 .env).
-# Nothing secret is stored here:
-#   DATABASE_URL  required, e.g. postgres://car_record:secret@db-host:5432/car_record
-#                 (a host the container can reach — not localhost)
-#   API_TOKEN     optional; when set, /api/* needs "Authorization: Bearer <token>"
-#   APP_TAG       maintained automatically by deploy/deploy.sh (defaults to latest)
-#
-# External access goes through the shared gateway (Ponywen0819/service-core: Cloudflare Tunnel -> nginx):
-#   https://car-record.ponygames.net, behind Cloudflare Access. No port is published on the host; the gateway
-#   reaches this container on the gw-car-record network by the alias car-record (gateway/nginx/conf.d/car-record.conf).
-#   gw-car-record is created by the gateway, so the gateway must be deployed first.
-#   For local use without the gateway, add a docker-compose.override.yml with `ports: ["8080:8080"]`
-#   and `networks: !reset [default]` (the override file is not tracked by git).
-
-# Fixed project name: this file lives in deploy/, so the default name would be "deploy", which other repos
-# using the same layout would share (and `up --remove-orphans` would remove each other's containers).
 name: car-record
 
 services:
@@ -39,7 +8,6 @@ services:
       dockerfile: deploy/Dockerfile
     container_name: car-record
     pull_policy: always
-    # Only the gateway's nginx is on gw-car-record; default is for outbound traffic (Postgres).
     networks:
       gw-car-record: {aliases: [car-record]}
       default: {}
@@ -47,7 +15,6 @@ services:
       PORT: "8080"
       DATABASE_URL: ${DATABASE_URL:?set DATABASE_URL (see the comment at the top of this file)}
       API_TOKEN: ${API_TOKEN:-}
-    # Podman only restarts `always` containers at boot (podman-restart.service).
     restart: always
 
 networks:

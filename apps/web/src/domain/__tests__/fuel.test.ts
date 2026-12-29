@@ -63,7 +63,7 @@ describe('computeFuelEconomy', () => {
   it('skips intervals with zero or negative distance and restarts from that fill', () => {
     const points = computeFuelEconomy([
       fuel({ id: 'a', date: '2026-01-01', odometer: 1000, amount: 40 }),
-      fuel({ id: 'a2', date: '2026-01-01', odometer: 1000, amount: 5 }), // top-up at same odometer
+      fuel({ id: 'a2', date: '2026-01-01', odometer: 1000, amount: 5 }),
       fuel({ id: 'b', date: '2026-01-15', odometer: 1500, amount: 50 }),
     ]);
     expect(points.map((p) => [p.recordId, p.distanceKm, p.amount])).toEqual([['b', 500, 50]]);
@@ -80,10 +80,10 @@ describe('computeFuelEconomy', () => {
 
   it('includes cost only when every fill in the interval has one (cost ?? amount*unitPrice)', () => {
     const points = computeFuelEconomy([
-      fuel({ id: 'a', date: '2026-01-01', odometer: 1000, amount: 40 }), // opening fill: not part of interval
+      fuel({ id: 'a', date: '2026-01-01', odometer: 1000, amount: 40 }),
       fuel({ id: 'p', date: '2026-01-05', odometer: 1200, amount: 10, isFull: false, unitPrice: 30 }),
       fuel({ id: 'b', date: '2026-01-15', odometer: 1500, amount: 40, cost: 1250 }),
-      fuel({ id: 'p2', date: '2026-01-20', odometer: 1700, amount: 10, isFull: false }), // no cost
+      fuel({ id: 'p2', date: '2026-01-20', odometer: 1700, amount: 10, isFull: false }),
       fuel({ id: 'c', date: '2026-02-01', odometer: 2000, amount: 30, cost: 900 }),
     ]);
     expect(points[0]!.cost).toBe(300 + 1250);
@@ -126,10 +126,10 @@ describe('averageEconomy', () => {
 });
 
 describe('detectEconomyAnomaly', () => {
-  const prev = [pt(1200, 100, 0), pt(1200, 100, 1), pt(1200, 100, 2)]; // average 12
+  const prev = [pt(1200, 100, 0), pt(1200, 100, 1), pt(1200, 100, 2)];
 
   it('flags a latest point more than 15% worse than the previous average', () => {
-    const latest = pt(1000, 100, 3); // 10 → drop 16.7%
+    const latest = pt(1000, 100, 3);
     const res = detectEconomyAnomaly([...prev, latest]);
     expect(res).not.toBeNull();
     expect(res!.latest).toBe(latest);
@@ -138,8 +138,8 @@ describe('detectEconomyAnomaly', () => {
   });
 
   it('does not flag a drop within the threshold', () => {
-    expect(detectEconomyAnomaly([...prev, pt(1050, 100, 3)])).toBeNull(); // 12.5% drop
-    expect(detectEconomyAnomaly([...prev, pt(1500, 100, 3)])).toBeNull(); // better
+    expect(detectEconomyAnomaly([...prev, pt(1050, 100, 3)])).toBeNull();
+    expect(detectEconomyAnomaly([...prev, pt(1500, 100, 3)])).toBeNull();
   });
 
   it('respects a custom threshold', () => {

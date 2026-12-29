@@ -11,7 +11,6 @@ import { getApiToken } from './app/prefs';
 import { parseAddPath } from './app/deepLink';
 import { registerServiceWorker } from './app/registerServiceWorker';
 
-// Deep links from iOS Shortcuts / NFC (SPEC §5.4): open the form over the home tab.
 const initialAdd = parseAddPath(window.location.pathname);
 if (initialAdd) window.history.replaceState(null, '', '/home');
 
@@ -27,7 +26,6 @@ try {
 
 if (import.meta.env.PROD) void registerServiceWorker();
 
-// Ask iOS not to evict the local cache / outbox (SPEC §6).
 navigator.storage?.persist?.().catch(() => {});
 
 createRoot(document.getElementById('root')!).render(<App services={{ db, engine }} initialAdd={initialAdd} />);

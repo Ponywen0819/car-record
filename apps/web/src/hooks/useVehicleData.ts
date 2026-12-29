@@ -20,7 +20,6 @@ export interface VehicleData {
 
 const active = <T extends { deletedAt?: number }>(rows: T[]): T[] => rows.filter((r) => r.deletedAt === undefined);
 
-/** Active vehicles (live). undefined while loading. */
 export function useVehicles(db: CarDB): Vehicle[] | undefined {
   return useLiveQuery(async () => active(await db.vehicles.toArray()), [db]);
 }
@@ -45,10 +44,6 @@ export async function loadVehicleData(db: CarDB, vehicleId: string): Promise<Veh
   };
 }
 
-/**
- * All active records of one vehicle (live). undefined while loading, null when there is
- * no such vehicle.
- */
 export function useVehicleData(db: CarDB, vehicleId: string | undefined): VehicleData | null | undefined {
   return useLiveQuery(async () => (vehicleId ? loadVehicleData(db, vehicleId) : null), [db, vehicleId]);
 }

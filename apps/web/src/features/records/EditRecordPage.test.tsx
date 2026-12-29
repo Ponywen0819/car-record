@@ -61,12 +61,10 @@ describe('EditRecordPage discard guard', () => {
     await userEvent.click(screen.getByRole('button', { name: 'modify field' }));
     await userEvent.click(screen.getByRole('button', { name: '返回' }));
 
-    // Confirm sheet should appear instead of silently navigating away
     expect(await screen.findByRole('button', { name: '繼續編輯' })).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: '繼續編輯' }));
     expect(screen.queryByText('records list')).not.toBeInTheDocument();
 
-    // Tapping 返回 again and choosing 捨棄 navigates back
     await userEvent.click(screen.getByRole('button', { name: '返回' }));
     await userEvent.click(await screen.findByRole('button', { name: '捨棄' }));
     await waitFor(() => expect(screen.getByText('records list')).toBeInTheDocument());

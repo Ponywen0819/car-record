@@ -3,8 +3,6 @@ import { render, screen } from '@testing-library/react';
 import type { StatsResult } from './statsModel';
 import StatsCharts from './StatsCharts';
 
-// Chart.js needs a real canvas 2d context, which jsdom does not have — stub the
-// chart components; the test is about the accessibility wrapper around them.
 vi.mock('react-chartjs-2', async () => {
   const React = await import('react');
   const stub = () => React.createElement('div', { 'data-chart': 'stub' });

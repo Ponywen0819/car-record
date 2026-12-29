@@ -1,6 +1,3 @@
-# 手動部署／退版：呼叫 Ponywen0819/service-core 的共用 deploy workflow（說明見 README.md「自動部署與一次性設定」）。
-# 重新部署或退版：Actions → deploy → Run workflow，填版本號（必須是已經建過映像的 tag）。
-# 注意：手動觸發的 workflow 要在 repo 的預設分支（main）上才看得到。
 name: deploy
 
 on:

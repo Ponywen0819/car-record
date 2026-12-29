@@ -19,7 +19,7 @@ import {
 
 export type CsvTable = keyof typeof CSV_COLUMNS;
 
-/** Export / import actions shared by Settings and the reminders page. */
+
 export function useExporters() {
   const { db } = useServices();
   const { vehicle, state, today } = useVehicleContext();
@@ -83,7 +83,7 @@ export function useExporters() {
     [vehicle, state, today, deliver, guarded, notify],
   );
 
-  /** Parse first, confirm with a summary, then import through the outbox. */
+  
   const importJson = useCallback(
     async (file: File) => {
       let snapshot;

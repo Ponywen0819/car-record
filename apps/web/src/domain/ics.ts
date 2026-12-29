@@ -3,17 +3,14 @@ import { addDays } from './dates';
 export interface CalendarEvent {
   uid: string;
   title: string;
-  /** All-day event date YYYY-MM-DD. */
   date: string;
   description?: string;
-  /** Adds a VALARM this many days before (at 09:00 local is fine to approximate with -P{n}D). */
   alarmDaysBefore?: number;
 }
 
 const CRLF = '\r\n';
 const MAX_OCTETS = 75;
 
-/** RFC 5545 TEXT escaping: backslash, semicolon, comma, newlines. */
 export function escapeIcsText(value: string): string {
   return value
     .replace(/\\/g, '\\\\')
@@ -29,10 +26,6 @@ function utf8Length(codePoint: number): number {
   return 4;
 }
 
-/**
- * Fold a content line so that no physical line exceeds 75 octets (UTF-8), never splitting a
- * character. Continuation lines start with a single space, which counts toward the limit.
- */
 export function foldIcsLine(line: string): string {
   const parts: string[] = [];
   let current = '';
@@ -57,7 +50,6 @@ function icsTimestamp(d: Date): string {
   return d.toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, '');
 }
 
-/** RFC 5545 VCALENDAR with all-day VEVENTs; CRLF line endings; escapes , ; \ and newlines; folds lines > 75 octets. */
 export function buildIcs(events: CalendarEvent[], now: Date = new Date()): string {
   const stamp = icsTimestamp(now);
   const lines: string[] = [

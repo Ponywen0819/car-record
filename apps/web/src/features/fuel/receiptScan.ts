@@ -10,9 +10,6 @@ export type ReceiptScanResult =
 
 const NO_FUEL_MESSAGE = '這張發票沒有油品項目';
 
-/**
- * Decode QR codes from a receipt photo, parse the Taiwan e-invoice, and extract fuel form fields.
- */
 export async function scanFuelReceipt(
   image: Blob,
   decode: QrDecoder = decodeQrCodes,
