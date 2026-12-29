@@ -14,7 +14,7 @@ import {
   type SubmitResult,
 } from '../forms/formKit';
 
-export interface VehicleFormValues {
+interface VehicleFormValues {
   name: string;
   plate: string;
   brand: string;
@@ -27,7 +27,7 @@ export interface VehicleFormValues {
   purchasePrice: string;
 }
 
-export interface UseVehicleFormOptions {
+interface UseVehicleFormOptions {
   db: CarDB;
   record?: Vehicle;
   now?: () => number;

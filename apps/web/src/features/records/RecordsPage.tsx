@@ -21,7 +21,7 @@ const SEGMENTS: { value: RecordFilter; label: string }[] = [
   { value: 'expenses', label: '費用' },
 ];
 
-export function duplicateRequest(row: RecordRow): FormRequest {
+function duplicateRequest(row: RecordRow): FormRequest {
   switch (row.table) {
     case 'fuel':
       return { kind: 'fuel', duplicateOf: row.record };

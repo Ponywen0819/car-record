@@ -1,6 +1,6 @@
 import type { SyncStatus } from '../../sync/engine';
 
-export type FirstRunState = 'initializing' | 'syncFailed' | 'noVehicles';
+type FirstRunState = 'initializing' | 'syncFailed' | 'noVehicles';
 
 export function firstRunState(sync: SyncStatus): FirstRunState {
   if (sync.lastSyncAt !== undefined) return 'noVehicles';
@@ -8,7 +8,7 @@ export function firstRunState(sync: SyncStatus): FirstRunState {
   return 'initializing';
 }
 
-export type FirstRunView = 'syncFailed' | 'initializing' | 'onboarding';
+type FirstRunView = 'syncFailed' | 'initializing' | 'onboarding';
 
 export function firstRunView(state: FirstRunState, proceedOffline: boolean): FirstRunView {
   if (proceedOffline) return 'onboarding';

@@ -1,5 +1,5 @@
 
-export { todayISO, daysBetween, addDays, addMonths, isoDateFromMs, lastNMonths, monthOf } from './dates';
+export { todayISO, daysBetween, addDays, addMonths, isoDateFromMs, lastNMonths } from './dates';
 
 export {
   collectReadings,
@@ -16,7 +16,6 @@ export {
   averageEconomy,
   detectEconomyAnomaly,
   solvePrice,
-  fuelCost,
   type FuelEconomyPoint,
   type PriceInput,
 } from './fuel';
@@ -54,11 +53,9 @@ export { buildIcs, type CalendarEvent } from './ics';
 export { toCsv, buildSnapshot, parseSnapshot, type ExportSnapshot } from './exportData';
 
 export {
-  EInvoiceError,
   parseEInvoice,
   fuelFromInvoice,
   receiptFromInvoice,
-  type EInvoiceItem,
   type EInvoice,
   type FuelInvoiceFill,
   type ReceiptInvoiceFill,

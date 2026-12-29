@@ -1,4 +1,7 @@
 import { useCallback, useMemo, useRef, useState } from 'react';
+import { maintenanceItemLabel, maintenanceItemsFor, type FuelType, type Vehicle } from '@car-record/shared';
+import type { ChipOption } from '@ponywen0819/ui-kit';
+import type { CarDB } from '../../db/db';
 import { checkOdometer, type OdometerCheck, type OdometerReading } from '../../domain';
 import { formatKm, isBlank, parseDecimal } from '../../lib/format';
 
@@ -7,7 +10,7 @@ export type SubmitResult<T> =
   | { ok: false; reason: 'invalid' | 'warning' }
   | { ok: false; reason: 'error'; message: string };
 
-export const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 
 const DAYS_IN_MONTH = [31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
 
@@ -23,18 +26,18 @@ export function isValidISODate(s: string): boolean {
   return d <= max;
 }
 
-export type Errors<V> = Partial<Record<keyof V | (string & {}), string>>;
+type Errors<V> = Partial<Record<keyof V | (string & {}), string>>;
 
 export interface EntryFormContext {
-  db: import('../../db/db').CarDB;
-  vehicle: import('@car-record/shared').Vehicle;
+  db: CarDB;
+  vehicle: Vehicle;
   readings: OdometerReading[];
   estimate: number | null;
   today: string;
   now?: () => number;
 }
 
-export interface NumberRule {
+interface NumberRule {
   required?: string;
   integer?: boolean;
   positive?: string;
@@ -42,6 +45,12 @@ export interface NumberRule {
   max?: number;
   invalid?: string;
 }
+
+export const WHOLE_MONTHS_RULE: NumberRule = {
+  integer: true,
+  positive: '請輸入整數月數',
+  invalid: '請輸入整數月數',
+};
 
 export function readNumber(
   raw: string,
@@ -74,6 +83,14 @@ export function readNumber(
   return n;
 }
 
+export function maintenanceItemOptions(fuelType: FuelType, selected: string[]): ChipOption[] {
+  const base = maintenanceItemsFor(fuelType).map((i) => ({ value: i.key, label: i.label }));
+  const extra = selected
+    .filter((key) => !base.some((b) => b.value === key))
+    .map((key) => ({ value: key, label: maintenanceItemLabel(key) }));
+  return [...base, ...extra];
+}
+
 export function trimOrUndefined(s: string): string | undefined {
   const t = s.trim();
   return t ? t : undefined;
@@ -89,7 +106,7 @@ export function errorMessage(e: unknown): string {
   return String(e);
 }
 
-export function odometerWarningText(check: OdometerCheck): string | null {
+function odometerWarningText(check: OdometerCheck): string | null {
   if (check.ok) return null;
   if (check.reason === 'lower_than_previous') {
     return `里程比 ${check.previous.date} 的紀錄（${formatKm(check.previous.odometer)}）還低，確定沒打錯？再按一次儲存。`;
@@ -131,17 +148,24 @@ export function useFormState<V extends object>(init: () => V) {
   const [errors, setErrors] = useState<Errors<V>>({});
   const dirty = useMemo(() => JSON.stringify(values) !== JSON.stringify(initial), [values, initial]);
 
-  const setField = useCallback(<K extends keyof V>(key: K, value: V[K]) => {
-    setValues((prev) => ({ ...prev, [key]: value }));
+  const clearErrors = useCallback((...keys: (keyof V | (string & {}))[]) => {
     setErrors((prev) => {
-      if (!(key in prev)) return prev;
+      if (!keys.some((key) => key in prev)) return prev;
       const next = { ...prev };
-      delete next[key];
+      for (const key of keys) delete next[key];
       return next;
     });
   }, []);
 
-  return { initial, values, setValues, errors, setErrors, dirty, setField };
+  const setField = useCallback(
+    <K extends keyof V>(key: K, value: V[K]) => {
+      setValues((prev) => ({ ...prev, [key]: value }));
+      clearErrors(key);
+    },
+    [clearErrors],
+  );
+
+  return { initial, values, setValues, errors, setErrors, clearErrors, dirty, setField };
 }
 
 export function useSaving() {

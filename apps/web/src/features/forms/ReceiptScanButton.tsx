@@ -4,7 +4,7 @@ import { SCAN_MESSAGES } from './receiptScan';
 
 export type ScanOutcome = { ok: true; message: string } | { ok: false; message: string };
 
-export interface ReceiptScanButtonProps {
+interface ReceiptScanButtonProps {
   onScan: (file: File) => Promise<ScanOutcome>;
 }
 

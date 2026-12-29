@@ -1,6 +1,7 @@
 import { recordSchemas, TABLES, uuidv7 } from '@car-record/shared';
 import type { AnyRecord, TableName, TableRecordMap } from '@car-record/shared';
 import type { CarDB, OutboxEntry } from './db';
+import { alive } from '../domain/util';
 
 export const localWrites: EventTarget = new EventTarget();
 
@@ -41,6 +42,15 @@ function cacheCopy<T extends TableName>(record: TableRecordMap[T], rev: number |
   return rev === undefined ? record : { ...record, rev };
 }
 
+function stamp<T extends TableName>(table: T, draft: Draft<T>, now: number): TableRecordMap[T] {
+  return validate(table, {
+    ...draft,
+    id: draft.id ?? uuidv7(now),
+    createdAt: draft.createdAt ?? now,
+    updatedAt: now,
+  });
+}
+
 async function writeInTx<T extends TableName>(
   db: CarDB,
   table: T,
@@ -66,12 +76,7 @@ export async function saveRecord<T extends TableName>(
   draft: Draft<T>,
   now: number = Date.now(),
 ): Promise<TableRecordMap[T]> {
-  const record = validate(table, {
-    ...draft,
-    id: draft.id ?? uuidv7(now),
-    createdAt: draft.createdAt ?? now,
-    updatedAt: now,
-  });
+  const record = stamp(table, draft, now);
   const stored = await db.transaction('rw', [db.tableFor(table), db.outbox], () =>
     writeInTx(db, table, record, now),
   );
@@ -126,6 +131,13 @@ export async function getRecord<T extends TableName>(
   return db.tableFor(table).get(id);
 }
 
+function newestFirst(a: object, b: object): number {
+  const x = a as { date: string; createdAt: number };
+  const y = b as { date: string; createdAt: number };
+  if (x.date !== y.date) return x.date < y.date ? 1 : -1;
+  return y.createdAt - x.createdAt;
+}
+
 export async function listActive<T extends TableName>(
   db: CarDB,
   table: T,
@@ -134,16 +146,8 @@ export async function listActive<T extends TableName>(
   const t = db.tableFor(table);
   const scoped = vehicleId !== undefined && table !== 'vehicles';
   const rows = scoped ? await t.where('vehicleId').equals(vehicleId).toArray() : await t.toArray();
-  const active = rows.filter((r) => r.deletedAt === undefined || r.deletedAt === null);
-  if (DATED_TABLES.has(table)) {
-    type Dated = { date: string; createdAt: number };
-    return active.sort((a, b) => {
-      const x = a as unknown as Dated;
-      const y = b as unknown as Dated;
-      if (x.date !== y.date) return x.date < y.date ? 1 : -1;
-      return y.createdAt - x.createdAt;
-    });
-  }
+  const active = alive(rows);
+  if (DATED_TABLES.has(table)) return active.sort(newestFirst);
   return active.sort((a, b) => a.createdAt - b.createdAt);
 }
 
@@ -176,20 +180,8 @@ export async function saveVehicleWithRules(
   buildRules: (vehicle: TableRecordMap['vehicles']) => Draft<'reminderRules'>[],
   now: number = Date.now(),
 ): Promise<TableRecordMap['vehicles']> {
-  const vehicle = validate('vehicles', {
-    ...vehicleDraft,
-    id: vehicleDraft.id ?? uuidv7(now),
-    createdAt: vehicleDraft.createdAt ?? now,
-    updatedAt: now,
-  });
-  const rules = buildRules(vehicle).map((r) =>
-    validate('reminderRules', {
-      ...r,
-      id: r.id ?? uuidv7(now),
-      createdAt: r.createdAt ?? now,
-      updatedAt: now,
-    }),
-  );
+  const vehicle = stamp('vehicles', vehicleDraft, now);
+  const rules = buildRules(vehicle).map((rule) => stamp('reminderRules', rule, now));
   const stored = await db.transaction('rw', [db.vehicles, db.reminderRules, db.outbox], async () => {
     const saved = await writeInTx(db, 'vehicles', vehicle, now);
     for (const rule of rules) {
@@ -202,7 +194,7 @@ export async function saveVehicleWithRules(
 }
 
 const INVOICE_TABLES = ['fuel', 'maintenance', 'expenses'] as const;
-export type InvoiceTable = (typeof INVOICE_TABLES)[number];
+type InvoiceTable = (typeof INVOICE_TABLES)[number];
 
 export async function findInvoiceDuplicate(
   db: CarDB,

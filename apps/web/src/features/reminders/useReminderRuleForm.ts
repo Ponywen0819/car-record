@@ -4,9 +4,9 @@ import { isReminderSnoozed } from '../../domain';
 import { saveRecord, type Draft } from '../../db/repository';
 import type { CarDB } from '../../db/db';
 import { compact, formatInputNumber, isBlank } from '../../lib/format';
-import { readNumber, useFormState, useSaving, type SubmitResult } from '../forms/formKit';
+import { maintenanceItemOptions, readNumber, useFormState, useSaving, WHOLE_MONTHS_RULE, type SubmitResult } from '../forms/formKit';
 
-export interface ReminderRuleFormValues {
+interface ReminderRuleFormValues {
   itemKey: string;
   label: string;
   everyKm: string;
@@ -14,7 +14,7 @@ export interface ReminderRuleFormValues {
   enabled: boolean;
 }
 
-export interface UseReminderRuleFormOptions {
+interface UseReminderRuleFormOptions {
   db: CarDB;
   vehicle: Vehicle;
   record?: ReminderRule;
@@ -50,35 +50,44 @@ function initialValues(o: UseReminderRuleFormOptions): ReminderRuleFormValues {
   return { itemKey: key, ...defaultsFor(key), enabled: true };
 }
 
+const NO_INTERVAL_ERROR = '里程或月數至少填一個';
+
+function validate(values: ReminderRuleFormValues) {
+  const errors: Record<string, string> = {};
+  if (isBlank(values.label)) errors.label = '請輸入名稱';
+  const everyKm = readNumber(values.everyKm, 'everyKm', errors, { positive: '需大於 0' });
+  const everyMonths = readNumber(values.everyMonths, 'everyMonths', errors, WHOLE_MONTHS_RULE);
+  if (!errors.everyKm && !errors.everyMonths && everyKm === undefined && everyMonths === undefined) {
+    errors.everyKm = NO_INTERVAL_ERROR;
+  }
+  return { errors, everyKm, everyMonths };
+}
+
+function hasSnooze({ record, today, currentOdometer }: UseReminderRuleFormOptions): boolean {
+  if (!record) return false;
+  if (today !== undefined) return isReminderSnoozed(record, currentOdometer ?? null, today);
+  return record.snoozeUntilDate !== undefined || record.snoozeUntilOdometer !== undefined;
+}
+
 export function useReminderRuleForm(o: UseReminderRuleFormOptions) {
   const form = useFormState(() => initialValues(o));
-  const { values, setValues, setErrors } = form;
+  const { values, setValues, setErrors, clearErrors } = form;
   const [labelEdited, setLabelEdited] = useState(o.record !== undefined);
   const [snoozeCleared, setSnoozeCleared] = useState(false);
   const { saving, run } = useSaving();
 
-  const itemOptions = useMemo(() => {
-    const base = maintenanceItemsFor(o.vehicle.fuelType).map((i) => ({ value: i.key, label: i.label }));
-    if (values.itemKey && !base.some((b) => b.value === values.itemKey)) {
-      return [...base, { value: values.itemKey, label: maintenanceItemLabel(values.itemKey) }];
-    }
-    return base;
-  }, [o.vehicle.fuelType, values.itemKey]);
+  const itemOptions = useMemo(
+    () => maintenanceItemOptions(o.vehicle.fuelType, values.itemKey ? [values.itemKey] : []),
+    [o.vehicle.fuelType, values.itemKey],
+  );
 
   const setField = useCallback(
     <K extends keyof ReminderRuleFormValues>(key: K, value: ReminderRuleFormValues[K]) => {
       if (key === 'label') setLabelEdited(true);
       form.setField(key, value);
-      if (key === 'everyMonths') {
-        setErrors((prev) => {
-          if (prev.everyKm !== '里程或月數至少填一個') return prev;
-          const next = { ...prev };
-          delete next.everyKm;
-          return next;
-        });
-      }
+      if (key === 'everyMonths' && form.errors.everyKm === NO_INTERVAL_ERROR) clearErrors('everyKm');
     },
-    [form, setErrors],
+    [form, clearErrors],
   );
 
   const selectItem = useCallback(
@@ -90,31 +99,13 @@ export function useReminderRuleForm(o: UseReminderRuleFormOptions) {
         ...(labelEdited ? {} : { label: d.label }),
         ...(o.record ? {} : { everyKm: d.everyKm, everyMonths: d.everyMonths }),
       }));
-      setErrors((prev) => {
-        const next = { ...prev };
-        if (!labelEdited) delete next.label;
-        if (!o.record) {
-          delete next.everyKm;
-          delete next.everyMonths;
-        }
-        return next;
-      });
+      clearErrors(...(labelEdited ? [] : ['label']), ...(o.record ? [] : ['everyKm', 'everyMonths']));
     },
-    [setValues, setErrors, labelEdited, o.record],
+    [setValues, clearErrors, labelEdited, o.record],
   );
 
   const submit = useCallback(async (): Promise<SubmitResult<ReminderRule>> => {
-    const errors: Record<string, string> = {};
-    if (isBlank(values.label)) errors.label = '請輸入名稱';
-    const everyKm = readNumber(values.everyKm, 'everyKm', errors, { positive: '需大於 0' });
-    const everyMonths = readNumber(values.everyMonths, 'everyMonths', errors, {
-      integer: true,
-      positive: '請輸入整數月數',
-      invalid: '請輸入整數月數',
-    });
-    if (!errors.everyKm && !errors.everyMonths && everyKm === undefined && everyMonths === undefined) {
-      errors.everyKm = '里程或月數至少填一個';
-    }
+    const { errors, everyKm, everyMonths } = validate(values);
     setErrors(errors);
     if (Object.keys(errors).length > 0) return { ok: false, reason: 'invalid' };
 
@@ -136,12 +127,7 @@ export function useReminderRuleForm(o: UseReminderRuleFormOptions) {
     return run(() => saveRecord(o.db, 'reminderRules', draft as Draft<'reminderRules'>, o.now?.()));
   }, [values, setErrors, o, snoozeCleared, run]);
 
-  const snoozed =
-    !snoozeCleared &&
-    o.record !== undefined &&
-    (o.today !== undefined
-      ? isReminderSnoozed(o.record, o.currentOdometer ?? null, o.today)
-      : o.record.snoozeUntilDate !== undefined || o.record.snoozeUntilOdometer !== undefined);
+  const snoozed = !snoozeCleared && hasSnooze(o);
 
   return {
     values,

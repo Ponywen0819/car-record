@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-export interface ServerConfig {
+interface ServerConfig {
   port: number;
   databaseUrl: string;
   apiToken?: string;
@@ -13,6 +13,11 @@ function defaultStaticDir(moduleUrl: string): string {
   const moduleDir = path.dirname(fileURLToPath(moduleUrl));
   const candidates = [path.resolve(moduleDir, '../../web/dist'), path.resolve(moduleDir, '../public')];
   return candidates.find((d) => fs.existsSync(path.join(d, 'index.html'))) ?? candidates[0]!;
+}
+
+function resolveStaticDir(staticDir: string | undefined, moduleUrl: string, cwd: string): string | undefined {
+  if (staticDir === undefined) return defaultStaticDir(moduleUrl);
+  return staticDir ? path.resolve(cwd, staticDir) : undefined;
 }
 
 export function loadConfig(
@@ -30,16 +35,10 @@ export function loadConfig(
   if (!/^postgres(ql)?:\/\/\S+$/.test(databaseUrl)) {
     throw new Error('DATABASE_URL must be a postgres:// or postgresql:// connection string');
   }
-  const staticDir =
-    env.STATIC_DIR === undefined
-      ? defaultStaticDir(moduleUrl)
-      : env.STATIC_DIR === ''
-        ? undefined
-        : path.resolve(cwd, env.STATIC_DIR);
   return {
     port,
     databaseUrl,
     apiToken: env.API_TOKEN || undefined,
-    staticDir,
+    staticDir: resolveStaticDir(env.STATIC_DIR, moduleUrl, cwd),
   };
 }

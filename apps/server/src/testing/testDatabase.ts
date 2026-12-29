@@ -27,9 +27,9 @@ export async function closeSharedPglite(): Promise<void> {
 export async function createTestDatabase(): Promise<TestDatabase> {
   const schema = `t_${crypto.randomBytes(8).toString('hex')}`;
   const url = process.env.TEST_DATABASE_URL;
-  const handles: Database[] = [];
 
   if (url) {
+    const handles: Database[] = [];
     const admin = new pg.Pool({ connectionString: url, max: 1 });
     await admin.query(`CREATE SCHEMA "${schema}"`);
     return {
@@ -58,12 +58,9 @@ export async function createTestDatabase(): Promise<TestDatabase> {
     schema,
     async open() {
       await lite.exec(`SET search_path TO "${schema}"`);
-      const db = pgliteDatabase(lite);
-      handles.push(db);
-      return db;
+      return pgliteDatabase(lite);
     },
     async dispose() {
-      for (const h of handles) await h.close();
       await lite.exec(`DROP SCHEMA "${schema}" CASCADE; SET search_path TO public`);
     },
   };

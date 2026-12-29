@@ -29,5 +29,3 @@ Chart.defaults.font.family = '-apple-system, BlinkMacSystemFont, "PingFang TC", 
 Chart.defaults.maintainAspectRatio = false;
 Chart.defaults.interaction.mode = 'index';
 Chart.defaults.interaction.intersect = false;
-
-export { Chart };

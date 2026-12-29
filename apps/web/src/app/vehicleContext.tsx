@@ -7,8 +7,7 @@ import { useVehicleData, useVehicles, type VehicleData } from '../hooks/useVehic
 import { useToday } from '../hooks/useToday';
 import { deriveVehicleState, type VehicleState } from '../features/dashboard/dashboardModel';
 
-
-export interface VehicleSelection {
+interface VehicleSelection {
   vehicles: Vehicle[];
   current: Vehicle | undefined;
   setCurrentId: (id: string) => void;
@@ -38,8 +37,7 @@ export function VehicleSelectionProvider(props: { children: ReactNode; loading: 
   return <SelectionContext.Provider value={value}>{props.children}</SelectionContext.Provider>;
 }
 
-
-export interface VehicleContextValue {
+interface VehicleContextValue {
   vehicle: Vehicle;
   data: VehicleData;
   state: VehicleState;

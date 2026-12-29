@@ -1,6 +1,6 @@
 import type { SyncStatus } from '../sync/engine';
 
-export type Tone = 'success' | 'warning' | 'medium' | 'danger' | 'primary';
+type Tone = 'success' | 'warning' | 'medium' | 'danger' | 'primary';
 
 const ERROR_LABELS: Record<string, string> = {
   unauthorized: '未授權',

@@ -2,7 +2,7 @@ import { fuelFromInvoice, type FuelInvoiceFill } from '../../domain';
 import { decodeQrCodes } from '../../lib/qr';
 import { scanEInvoice, type InvoiceScanFailureReason, type QrDecoder } from '../forms/receiptScan';
 
-export type ReceiptScanFailureReason = InvoiceScanFailureReason | 'no-fuel';
+type ReceiptScanFailureReason = InvoiceScanFailureReason | 'no-fuel';
 
 export type ReceiptScanResult =
   | { ok: true; fill: FuelInvoiceFill }
@@ -10,10 +10,7 @@ export type ReceiptScanResult =
 
 const NO_FUEL_MESSAGE = '這張發票沒有油品項目';
 
-export async function scanFuelReceipt(
-  image: Blob,
-  decode: QrDecoder = decodeQrCodes,
-): Promise<ReceiptScanResult> {
+export async function scanFuelReceipt(image: Blob, decode: QrDecoder = decodeQrCodes): Promise<ReceiptScanResult> {
   const parsed = await scanEInvoice(image, decode);
   if (!parsed.ok) return parsed;
 

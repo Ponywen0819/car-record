@@ -17,7 +17,7 @@ const HINTS = {
   },
 } as const;
 
-export type HintKey = keyof typeof HINTS;
+type HintKey = keyof typeof HINTS;
 
 export function hint(key: HintKey, desktop: boolean): string {
   return HINTS[key][desktop ? 'desktop' : 'touch'];

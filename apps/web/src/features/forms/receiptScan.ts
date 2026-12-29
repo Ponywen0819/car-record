@@ -1,17 +1,11 @@
-import {
-  EInvoiceError,
-  parseEInvoice,
-  receiptFromInvoice,
-  type EInvoice,
-  type ReceiptInvoiceFill,
-} from '../../domain';
+import { parseEInvoice, receiptFromInvoice, type EInvoice, type ReceiptInvoiceFill } from '../../domain';
 import { decodeQrCodes } from '../../lib/qr';
 
 export type QrDecoder = (image: Blob) => Promise<readonly Uint8Array[]>;
 
 export type InvoiceScanFailureReason = 'no-qr' | 'not-einvoice' | 'error';
 
-export type InvoiceScanResult =
+type InvoiceScanResult =
   | { ok: true; invoice: EInvoice }
   | { ok: false; reason: InvoiceScanFailureReason; message: string };
 
@@ -25,10 +19,7 @@ export const SCAN_MESSAGES: Record<InvoiceScanFailureReason, string> = {
   error: '無法讀取照片，請再試一次',
 };
 
-export async function scanEInvoice(
-  image: Blob,
-  decode: QrDecoder = decodeQrCodes,
-): Promise<InvoiceScanResult> {
+export async function scanEInvoice(image: Blob, decode: QrDecoder = decodeQrCodes): Promise<InvoiceScanResult> {
   let codes: readonly Uint8Array[];
   try {
     codes = await decode(image);
@@ -42,18 +33,12 @@ export async function scanEInvoice(
 
   try {
     return { ok: true, invoice: parseEInvoice(codes) };
-  } catch (err) {
-    if (err instanceof EInvoiceError) {
-      return { ok: false, reason: 'not-einvoice', message: SCAN_MESSAGES['not-einvoice'] };
-    }
+  } catch {
     return { ok: false, reason: 'not-einvoice', message: SCAN_MESSAGES['not-einvoice'] };
   }
 }
 
-export async function scanReceipt(
-  image: Blob,
-  decode: QrDecoder = decodeQrCodes,
-): Promise<ReceiptScanResult> {
+export async function scanReceipt(image: Blob, decode: QrDecoder = decodeQrCodes): Promise<ReceiptScanResult> {
   const parsed = await scanEInvoice(image, decode);
   if (!parsed.ok) return parsed;
   return { ok: true, fill: receiptFromInvoice(parsed.invoice) };

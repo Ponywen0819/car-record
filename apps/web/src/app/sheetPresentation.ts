@@ -1,4 +1,4 @@
-export interface SheetPresentation {
+interface SheetPresentation {
   startExpanded: boolean;
 }
 

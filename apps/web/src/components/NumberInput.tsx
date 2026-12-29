@@ -3,7 +3,7 @@ import { Field } from '@ponywen0819/ui-kit';
 
 type EnterKeyHint = 'enter' | 'done' | 'go' | 'next' | 'previous' | 'search' | 'send';
 
-export interface NumberInputProps {
+interface NumberInputProps {
   label: string;
   value: string;
   onChange: (value: string) => void;
@@ -71,7 +71,7 @@ export function NumberInput(props: NumberInputProps) {
   );
 }
 
-export interface TextInputProps {
+interface TextInputProps {
   label: string;
   value: string;
   onChange: (value: string) => void;

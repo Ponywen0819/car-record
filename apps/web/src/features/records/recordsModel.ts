@@ -28,6 +28,12 @@ interface RowBase {
   cost?: number;
 }
 
+interface RecordData {
+  fuel: FuelRecord[];
+  maintenance: MaintenanceRecord[];
+  expenses: ExpenseRecord[];
+}
+
 export function editRequest(row: RecordRow): FormRequest {
   switch (row.table) {
     case 'fuel':
@@ -37,6 +43,13 @@ export function editRequest(row: RecordRow): FormRequest {
     case 'expenses':
       return { kind: 'expense', record: row.record };
   }
+}
+
+export function findEditRequest(data: RecordData, table: string, id: string): FormRequest | null {
+  if (!Object.hasOwn(TABLE_NOUNS, table)) return null;
+  const key = table as RecordTable;
+  const record = data[key].find((r) => r.id === id);
+  return record ? editRequest({ table: key, record } as RecordRow) : null;
 }
 
 export const TABLE_NOUNS: Record<RecordTable, string> = {
@@ -100,11 +113,7 @@ function expenseRow(r: ExpenseRecord): RecordRow {
   };
 }
 
-export function toRecordRows(
-  data: { fuel: FuelRecord[]; maintenance: MaintenanceRecord[]; expenses: ExpenseRecord[] },
-  filter: RecordFilter,
-  fuelType: FuelType,
-): RecordRow[] {
+export function toRecordRows(data: RecordData, filter: RecordFilter, fuelType: FuelType): RecordRow[] {
   const rows: RecordRow[] = [];
   const live = <T extends { deletedAt?: number }>(xs: T[]) => xs.filter((x) => x.deletedAt === undefined);
   if (filter === 'all' || filter === 'fuel') rows.push(...live(data.fuel).map((r) => fuelRow(r, fuelType)));
@@ -113,7 +122,7 @@ export function toRecordRows(
   return rows.sort((a, b) => (a.date === b.date ? b.createdAt - a.createdAt : a.date < b.date ? 1 : -1));
 }
 
-export interface MonthGroup {
+interface MonthGroup {
   month: string;
   label: string;
   total: number;

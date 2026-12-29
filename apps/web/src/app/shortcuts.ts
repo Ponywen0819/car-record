@@ -10,7 +10,7 @@ export interface ShortcutKeyEvent {
   target: EventTarget | null;
 }
 
-export interface ShortcutOptions {
+interface ShortcutOptions {
   onAdd: (kind: AddKind) => void;
   onNavigate: (path: string) => void;
   isBlocked: () => boolean;

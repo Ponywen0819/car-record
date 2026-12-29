@@ -43,13 +43,10 @@ export function FormSheetProvider(props: { children: ReactNode; initialRequest?:
 
   const open = useCallback(
     (r: FormRequest) => {
-      if (visibleRef.current && dirty.current) {
-        void guard(true).then((ok) => {
-          if (ok) openNow(r);
-        });
-        return;
-      }
-      openNow(r);
+      if (!visibleRef.current || !dirty.current) return openNow(r);
+      void guard(true).then((ok) => {
+        if (ok) openNow(r);
+      });
     },
     [guard, openNow],
   );
@@ -62,15 +59,12 @@ export function FormSheetProvider(props: { children: ReactNode; initialRequest?:
   const canClose = useCallback(() => guard(dirty.current), [guard]);
   const onHostClose = useCallback(
     (saved: boolean) => {
-      if (saved) {
-        closeNow();
-        return;
-      }
-      void guard(dirty.current).then((ok) => {
+      if (saved) return closeNow();
+      void canClose().then((ok) => {
         if (ok) closeNow();
       });
     },
-    [closeNow, guard],
+    [closeNow, canClose],
   );
   const onExpand = useCallback(() => setExpanded(true), []);
   const onDirtyChange = useCallback((d: boolean) => {

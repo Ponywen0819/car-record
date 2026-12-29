@@ -27,6 +27,27 @@ export function hasWaitingUpdate(): boolean {
   return registration?.waiting != null || activatedWhileOpen;
 }
 
+function watchForUpdates(reg: ServiceWorkerRegistration, sw: ServiceWorkerContainer): void {
+  const announce = () => window.dispatchEvent(new Event(SW_UPDATE_EVENT));
+  if (reg.waiting) announce();
+  reg.addEventListener('updatefound', () => {
+    const installing = reg.installing;
+    if (!installing) return;
+    const onState = () => {
+      if (installing.state === 'installed' && sw.controller) {
+        announce();
+      }
+    };
+    if (installing.state === 'installed') onState();
+    else installing.addEventListener('statechange', onState);
+  });
+  const onVisibility = () => {
+    if (document.visibilityState === 'visible') void reg.update?.().catch(() => {});
+  };
+  document.addEventListener('visibilitychange', onVisibility);
+  removeVisibilityListener = () => document.removeEventListener('visibilitychange', onVisibility);
+}
+
 export async function registerServiceWorker(
   nav: Navigator = navigator,
   reload: () => void = () => window.location.reload(),
@@ -54,24 +75,7 @@ export async function registerServiceWorker(
   try {
     const reg = await sw.register('/sw.js', { scope: '/' });
     registration = reg;
-    const announce = () => window.dispatchEvent(new Event(SW_UPDATE_EVENT));
-    if (reg.waiting) announce();
-    reg.addEventListener('updatefound', () => {
-      const installing = reg.installing;
-      if (!installing) return;
-      const onState = () => {
-        if (installing.state === 'installed' && sw.controller) {
-          announce();
-        }
-      };
-      if (installing.state === 'installed') onState();
-      else installing.addEventListener('statechange', onState);
-    });
-    const onVisibility = () => {
-      if (document.visibilityState === 'visible') void reg.update?.().catch(() => {});
-    };
-    document.addEventListener('visibilitychange', onVisibility);
-    removeVisibilityListener = () => document.removeEventListener('visibilitychange', onVisibility);
+    watchForUpdates(reg, sw);
   } catch (e) {
     console.warn('service worker registration failed', e);
   }

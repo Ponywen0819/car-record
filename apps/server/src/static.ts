@@ -31,7 +31,7 @@ const MIME: Record<string, string> = {
 const NO_CACHE_FILES = new Set(['index.html', 'sw.js', 'registerSW.js', 'manifest.webmanifest']);
 const IMMUTABLE = 'public, max-age=31536000, immutable';
 
-export function cacheControlFor(rel: string): string {
+function cacheControlFor(rel: string): string {
   const base = rel.split('/').pop() ?? '';
   if (NO_CACHE_FILES.has(base) || /^workbox-.*\.js$/.test(base)) return 'no-cache';
   if (rel.startsWith('assets/')) return IMMUTABLE;

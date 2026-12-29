@@ -18,7 +18,7 @@ import type { CalendarEvent, DeadlineStatus, ExportSnapshot, ReminderStatus } fr
 import type { CarDB } from '../../db/db';
 import { formatKm } from '../../lib/format';
 
-export type Column = { key: string; header: string };
+type Column = { key: string; header: string };
 
 export const TABLE_LABELS: Record<TableName, string> = {
   vehicles: '車輛',
@@ -101,53 +101,46 @@ export const CSV_COLUMNS: Record<'fuel' | 'maintenance' | 'expenses' | 'vehicles
 
 const yesNo = (b: boolean) => (b ? '是' : '否');
 
+type VehicleName = (id: string) => string;
+
+const CSV_ROW: Record<TableName, (record: AnyRecord, vehicleName: VehicleName) => object> = {
+  fuel: (record, vehicleName) => {
+    const r = record as FuelRecord;
+    return { ...r, vehicle: vehicleName(r.vehicleId), isFull: yesNo(r.isFull) };
+  },
+  maintenance: (record, vehicleName) => {
+    const r = record as MaintenanceRecord;
+    const items = r.items.map((i) => `${maintenanceItemLabel(i.itemKey)}${i.cost !== undefined ? `($${i.cost})` : ''}`);
+    return { ...r, vehicle: vehicleName(r.vehicleId), kind: MAINTENANCE_KIND_LABELS[r.kind], items: items.join('、') };
+  },
+  expenses: (record, vehicleName) => {
+    const r = record as ExpenseRecord;
+    const category = EXPENSE_CATEGORIES.find((c) => c.key === r.category)?.label ?? r.category;
+    return { ...r, vehicle: vehicleName(r.vehicleId), category, recurring: r.recurring?.everyMonths };
+  },
+  vehicles: (record) => {
+    const r = record as Vehicle;
+    return { ...r, fuelType: FUEL_TYPE_LABELS[r.fuelType] };
+  },
+  reminderRules: (record, vehicleName) => {
+    const r = record as ReminderRule;
+    return { ...r, vehicle: vehicleName(r.vehicleId), enabled: yesNo(r.enabled) };
+  },
+  deadlines: (record, vehicleName) => {
+    const r = record as Deadline;
+    const kind = DEADLINE_KINDS.find((k) => k.key === r.kind)?.label ?? r.kind;
+    return { ...r, vehicle: vehicleName(r.vehicleId), kind };
+  },
+};
+
 export function csvRows(table: TableName, records: AnyRecord[], vehicles: Vehicle[]): Record<string, unknown>[] {
-  const vName = (id: string) => vehicles.find((v) => v.id === id)?.name ?? id;
+  const vehicleName = (id: string) => vehicles.find((v) => v.id === id)?.name ?? id;
   const activeIds = new Set(vehicles.map((v) => v.id));
   const rows =
     table === 'vehicles'
       ? records
-      : records.filter((rec) =>
-          activeIds.has((rec as FuelRecord | MaintenanceRecord | ExpenseRecord | ReminderRule | Deadline).vehicleId),
-        );
-  return rows.map((rec) => {
-    switch (table) {
-      case 'fuel': {
-        const r = rec as FuelRecord;
-        return { ...r, vehicle: vName(r.vehicleId), isFull: yesNo(r.isFull) };
-      }
-      case 'maintenance': {
-        const r = rec as MaintenanceRecord;
-        return {
-          ...r,
-          vehicle: vName(r.vehicleId),
-          kind: MAINTENANCE_KIND_LABELS[r.kind],
-          items: r.items.map((i) => `${maintenanceItemLabel(i.itemKey)}${i.cost !== undefined ? `($${i.cost})` : ''}`).join('、'),
-        };
-      }
-      case 'expenses': {
-        const r = rec as ExpenseRecord;
-        return {
-          ...r,
-          vehicle: vName(r.vehicleId),
-          category: EXPENSE_CATEGORIES.find((c) => c.key === r.category)?.label ?? r.category,
-          recurring: r.recurring?.everyMonths,
-        };
-      }
-      case 'vehicles': {
-        const r = rec as Vehicle;
-        return { ...r, fuelType: FUEL_TYPE_LABELS[r.fuelType] };
-      }
-      case 'reminderRules': {
-        const r = rec as ReminderRule;
-        return { ...r, vehicle: vName(r.vehicleId), enabled: yesNo(r.enabled) };
-      }
-      case 'deadlines': {
-        const r = rec as Deadline;
-        return { ...r, vehicle: vName(r.vehicleId), kind: DEADLINE_KINDS.find((k) => k.key === r.kind)?.label ?? r.kind };
-      }
-    }
-  });
+      : records.filter((rec) => activeIds.has((rec as Exclude<AnyRecord, Vehicle>).vehicleId));
+  return rows.map((rec) => CSV_ROW[table](rec, vehicleName) as Record<string, unknown>);
 }
 
 export function buildCalendarEvents(

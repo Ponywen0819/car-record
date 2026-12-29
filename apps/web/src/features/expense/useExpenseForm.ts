@@ -1,20 +1,19 @@
 import { useCallback } from 'react';
 import type { ExpenseCategory, ExpenseRecord } from '@car-record/shared';
-import { lastValue, type ReceiptInvoiceFill } from '../../domain';
+import { lastValue } from '../../domain';
 import { saveRecord, type Draft } from '../../db/repository';
-import { compact, formatInputNumber, isBlank } from '../../lib/format';
+import { compact, formatInputNumber } from '../../lib/format';
+import { entryIdentity, useEntryForm, useReceiptInvoice } from '../forms/entryForm';
 import {
   isValidISODate,
   readNumber,
   trimOrUndefined,
-  useFormState,
-  useOdometerGuard,
-  useSaving,
+  WHOLE_MONTHS_RULE,
   type EntryFormContext,
   type SubmitResult,
 } from '../forms/formKit';
 
-export interface ExpenseFormValues {
+interface ExpenseFormValues {
   date: string;
   category: ExpenseCategory;
   cost: string;
@@ -24,8 +23,6 @@ export interface ExpenseFormValues {
   everyMonths: string;
   invoiceNumber: string;
 }
-
-export type ApplyExpenseInvoiceResult = { ok: true } | { ok: false; duplicateOf: ExpenseRecord };
 
 export interface UseExpenseFormOptions extends EntryFormContext {
   expenseRecords: ExpenseRecord[];
@@ -54,79 +51,35 @@ function initialValues(o: UseExpenseFormOptions): ExpenseFormValues {
     cost: formatInputNumber(d?.cost),
     odometer: '',
     note: d?.note ?? '',
-    recurring: d?.recurring !== undefined && d !== undefined,
+    recurring: d?.recurring !== undefined,
     everyMonths: formatInputNumber(d?.recurring?.everyMonths ?? 12),
     invoiceNumber: '',
   };
 }
 
+function validate(values: ExpenseFormValues) {
+  const errors: Record<string, string> = {};
+  if (!isValidISODate(values.date)) errors.date = '請選擇日期';
+  const cost = readNumber(values.cost, 'cost', errors, { required: '請輸入金額' });
+  const odometer = readNumber(values.odometer, 'odometer', errors);
+  const monthsRule = { ...WHOLE_MONTHS_RULE, required: WHOLE_MONTHS_RULE.invalid };
+  const everyMonths = values.recurring ? readNumber(values.everyMonths, 'everyMonths', errors, monthsRule) : undefined;
+  return { errors, cost, odometer, everyMonths };
+}
+
 export function useExpenseForm(o: UseExpenseFormOptions) {
-  const form = useFormState(() => initialValues(o));
-  const { values, setValues, setErrors } = form;
-  const guard = useOdometerGuard(o.readings, o.record?.id);
-  const { saving, run } = useSaving();
-
-  const setField = useCallback(
-    <K extends keyof ExpenseFormValues>(key: K, value: ExpenseFormValues[K]) => {
-      if (key === 'odometer' || key === 'date') guard.reset();
-      form.setField(key, value);
-    },
-    [form, guard],
-  );
-
-  const applyInvoice = useCallback(
-    (fill: ReceiptInvoiceFill): ApplyExpenseInvoiceResult => {
-      const duplicate = o.expenseRecords.find(
-        (r) =>
-          (r.deletedAt === undefined || r.deletedAt === null) &&
-          r.id !== o.record?.id &&
-          r.invoiceNumber === fill.invoiceNumber,
-      );
-      if (duplicate) return { ok: false, duplicateOf: duplicate };
-
-      setValues((prev) => ({
-        ...prev,
-        date: fill.date,
-        cost: formatInputNumber(fill.total),
-        invoiceNumber: fill.invoiceNumber,
-        note: fill.note ? (isBlank(prev.note) ? fill.note : `${prev.note}\n${fill.note}`) : prev.note,
-      }));
-      guard.reset();
-      setErrors((prev) => {
-        const next = { ...prev };
-        delete next.date;
-        delete next.cost;
-        delete next.note;
-        delete next.invoiceNumber;
-        return next;
-      });
-      return { ok: true };
-    },
-    [o.expenseRecords, o.record?.id, setValues, guard, setErrors],
-  );
+  const form = useEntryForm(o, () => initialValues(o));
+  const { values, setErrors, guard, run } = form;
+  const applyInvoice = useReceiptInvoice(form, o.expenseRecords, o.record?.id);
 
   const submit = useCallback(async (): Promise<SubmitResult<ExpenseRecord>> => {
-    const errors: Record<string, string> = {};
-    if (!isValidISODate(values.date)) errors.date = '請選擇日期';
-    const cost = readNumber(values.cost, 'cost', errors, { required: '請輸入金額' });
-    const odometer = readNumber(values.odometer, 'odometer', errors);
-    const everyMonths = values.recurring
-      ? readNumber(values.everyMonths, 'everyMonths', errors, {
-          required: '請輸入整數月數',
-          integer: true,
-          positive: '請輸入整數月數',
-          invalid: '請輸入整數月數',
-        })
-      : undefined;
+    const { errors, cost, odometer, everyMonths } = validate(values);
     setErrors(errors);
     if (Object.keys(errors).length > 0 || cost === undefined) return { ok: false, reason: 'invalid' };
     if (odometer !== undefined && !guard.allow(odometer, values.date)) return { ok: false, reason: 'warning' };
 
-    const legacyPhotos = o.record?.photoIds && o.record.photoIds.length > 0 ? o.record.photoIds : undefined;
     const draft = compact({
-      id: o.record?.id,
-      createdAt: o.record?.createdAt,
-      vehicleId: o.vehicle.id,
+      ...entryIdentity(o.record, o.vehicle.id),
       date: values.date,
       category: values.category,
       cost,
@@ -134,19 +87,18 @@ export function useExpenseForm(o: UseExpenseFormOptions) {
       recurring: everyMonths !== undefined ? { everyMonths } : undefined,
       invoiceNumber: values.invoiceNumber || undefined,
       note: trimOrUndefined(values.note),
-      photoIds: legacyPhotos,
     });
     return run(() => saveRecord(o.db, 'expenses', draft as Draft<'expenses'>, o.now?.()));
   }, [values, setErrors, guard, o, run]);
 
   return {
     values,
-    setField,
+    setField: form.setField,
     applyInvoice,
     errors: form.errors,
     warning: guard.warning,
     dirty: form.dirty,
-    saving,
+    saving: form.saving,
     isEdit: o.record !== undefined,
     odometerPlaceholder: formatInputNumber(o.estimate),
     submit,

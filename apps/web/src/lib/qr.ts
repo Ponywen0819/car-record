@@ -1,10 +1,10 @@
 import wasmUrl from 'zxing-wasm/reader/zxing_reader.wasm?url';
 
-export interface QrReaderOverrides {
+interface QrReaderOverrides {
   wasmBinary?: ArrayBuffer;
 }
 
-export type QrImageSource = Blob | { data: Uint8ClampedArray; width: number; height: number };
+type QrImageSource = Blob | { data: Uint8ClampedArray; width: number; height: number };
 
 const locateSelfHostedWasm = (path: string, prefix: string): string =>
   path.endsWith('.wasm') ? wasmUrl : prefix + path;

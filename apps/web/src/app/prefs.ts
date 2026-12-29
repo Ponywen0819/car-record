@@ -1,7 +1,7 @@
 import { readStorage, writeStorage } from '../lib/storage';
 
-export const KEY_CURRENT_VEHICLE = 'car-record.currentVehicleId';
-export const KEY_API_TOKEN = 'car-record.apiToken';
+const KEY_CURRENT_VEHICLE = 'car-record.currentVehicleId';
+const KEY_API_TOKEN = 'car-record.apiToken';
 
 export function loadCurrentVehicleId(): string | null {
   return readStorage(KEY_CURRENT_VEHICLE);

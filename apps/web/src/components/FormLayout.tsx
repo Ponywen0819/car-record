@@ -4,7 +4,7 @@ import { useKeyboardInset } from '../hooks/useKeyboardInset';
 import { FORM_TITLE_ID, type FormChrome } from '../app/formRequest';
 import { handleEnterKey } from './enterKey';
 
-export interface FormLayoutProps {
+interface FormLayoutProps {
   title: string;
   chrome: FormChrome;
   onCancel: () => void;

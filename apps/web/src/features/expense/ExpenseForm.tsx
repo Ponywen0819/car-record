@@ -1,26 +1,19 @@
 import { EXPENSE_CATEGORIES } from '@car-record/shared';
 import type { FormProps } from '../../app/formRequest';
-import { useServices } from '../../app/services';
-import { useVehicleContext } from '../../app/vehicleContext';
-import { ChipSelect } from '@ponywen0819/ui-kit';
+import { ChipField } from '../../components/ChipField';
 import { FormLayout, MoreFieldsButton, SwitchRow } from '../../components/FormLayout';
-import { NumberInput, TextArea, TextInput } from '../../components/NumberInput';
-import { findInvoiceDuplicate } from '../../db/repository';
+import { NumberInput, TextArea } from '../../components/NumberInput';
+import { DateField } from '../forms/EntryFields';
+import { useEntryContext, useInvoiceScan } from '../forms/entryForm';
 import { ReceiptScanButton } from '../forms/ReceiptScanButton';
 import { scanReceipt } from '../forms/receiptScan';
 import { useFormChrome } from '../forms/useFormChrome';
-import { dateHint } from '../fuel/FuelForm';
 import { useExpenseForm } from './useExpenseForm';
 
 export function ExpenseForm(props: FormProps<Extract<FormProps['request'], { kind: 'expense' }>>) {
-  const { db } = useServices();
-  const { vehicle, data, state, today } = useVehicleContext();
+  const { context, data } = useEntryContext();
   const form = useExpenseForm({
-    db,
-    vehicle,
-    readings: state.readings,
-    estimate: state.estimate?.value ?? null,
-    today,
+    ...context,
     expenseRecords: data.expenses,
     record: props.request.record,
     duplicateOf: props.request.duplicateOf,
@@ -28,22 +21,7 @@ export function ExpenseForm(props: FormProps<Extract<FormProps['request'], { kin
   const chrome = useFormChrome(props, form, form.isEdit ? '已更新費用' : '已儲存費用');
   const { values, setField, errors } = form;
 
-  const onScan = async (file: File) => {
-    const res = await scanReceipt(file);
-    if (!res.ok) return { ok: false as const, message: res.message };
-    const dup = await findInvoiceDuplicate(db, res.fill.invoiceNumber, props.request.record?.id);
-    if (dup) {
-      return { ok: false as const, message: `這張發票已在 ${dup.record.date} 記錄過` };
-    }
-    const applied = form.applyInvoice(res.fill);
-    if (!applied.ok) {
-      return { ok: false as const, message: `這張發票已在 ${applied.duplicateOf.date} 記錄過` };
-    }
-    return {
-      ok: true as const,
-      message: `已從發票 ${res.fill.invoiceNumber} 填入日期、金額，品項寫在備註`,
-    };
-  };
+  const onScan = useInvoiceScan(scanReceipt, props.request.record?.id, form.applyInvoice, '日期、金額，品項寫在備註');
 
   return (
     <FormLayout
@@ -56,15 +34,12 @@ export function ExpenseForm(props: FormProps<Extract<FormProps['request'], { kin
       error={chrome.saveError}
     >
       <ReceiptScanButton onScan={onScan} />
-      <div className="field">
-        <span className="field-label">分類</span>
-        <ChipSelect
-          label="分類"
-          options={EXPENSE_CATEGORIES.map((c) => ({ value: c.key, label: c.label }))}
-          selected={[values.category]}
-          onToggle={(c) => setField('category', c)}
-        />
-      </div>
+      <ChipField
+        label="分類"
+        options={EXPENSE_CATEGORIES.map((c) => ({ value: c.key, label: c.label }))}
+        selected={[values.category]}
+        onToggle={(c) => setField('category', c)}
+      />
       <div className="field-row">
         <NumberInput
           label="金額"
@@ -75,7 +50,7 @@ export function ExpenseForm(props: FormProps<Extract<FormProps['request'], { kin
           enterKeyHint="done"
           error={errors.cost}
         />
-        <TextInput label="日期" type="date" value={values.date} onChange={(v) => setField('date', v)} error={errors.date} hint={dateHint(values.date, today)} />
+        <DateField value={values.date} error={errors.date} onChange={(v) => setField('date', v)} />
       </div>
       <SwitchRow label="週期性支出" hint="例如保險每 12 個月" checked={values.recurring} onChange={(v) => setField('recurring', v)} />
       {values.recurring ? (

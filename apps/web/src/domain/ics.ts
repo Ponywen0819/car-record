@@ -11,7 +11,7 @@ export interface CalendarEvent {
 const CRLF = '\r\n';
 const MAX_OCTETS = 75;
 
-export function escapeIcsText(value: string): string {
+function escapeIcsText(value: string): string {
   return value
     .replace(/\\/g, '\\\\')
     .replace(/;/g, '\\;')
@@ -26,7 +26,7 @@ function utf8Length(codePoint: number): number {
   return 4;
 }
 
-export function foldIcsLine(line: string): string {
+function foldIcsLine(line: string): string {
   const parts: string[] = [];
   let current = '';
   let octets = 0;

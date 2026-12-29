@@ -7,6 +7,7 @@ import type {
   MaintenanceRecord,
   ReminderRule,
   TableName,
+  TableRecordMap,
   Vehicle,
 } from '@car-record/shared';
 
@@ -22,7 +23,7 @@ export interface OutboxEntry {
   lastError?: string;
 }
 
-export interface MetaEntry {
+interface MetaEntry {
   key: string;
   value: unknown;
 }
@@ -55,7 +56,7 @@ export class CarDB extends Dexie {
     });
   }
 
-  tableFor<T extends TableName>(table: T): Table<import('@car-record/shared').TableRecordMap[T], string> {
+  tableFor<T extends TableName>(table: T): Table<TableRecordMap[T], string> {
     return this.table(table);
   }
 }

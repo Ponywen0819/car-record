@@ -4,6 +4,7 @@ import { Link, useHistory } from 'react-router-dom';
 import { useServices, useSyncStatus } from '../../app/services';
 import { useVehicleContext, useVehicleSelection } from '../../app/vehicleContext';
 import { useFormSheet } from '../../app/FormSheet';
+import { SectionHead } from '../../components/SectionHead';
 import { SyncChip } from '../../components/SyncChip';
 import { formatKm, formatNumber } from '../../lib/format';
 import { swipeDirection } from '../stats/statsModel';
@@ -108,27 +109,20 @@ function EconomyCard() {
   );
 }
 
-export function HomePage() {
-  const { engine } = useServices();
-  const status = useSyncStatus();
-  const history = useHistory();
+function ReminderSection() {
   const { state } = useVehicleContext();
   const sheet = useFormSheet();
   const desktop = useIsDesktop();
-
   const urgent = state.reminders.filter((r) => r.level !== 'ok');
-  const shownReminders = (urgent.length > 0 ? urgent : state.reminders).slice(0, HOME_REMINDER_LIMIT);
-  const deadlines = state.deadlines.filter((d) => d.level !== 'ok').concat(state.deadlines.filter((d) => d.level === 'ok')).slice(0, 3);
-
-  const reminders = (
+  const shown = (urgent.length > 0 ? urgent : state.reminders).slice(0, HOME_REMINDER_LIMIT);
+  return (
     <>
-      <div className="ui-section-head">
-        <h2>保養提醒</h2>
+      <SectionHead title="保養提醒">
         <Link to="/reminders">全部</Link>
-      </div>
-      {shownReminders.length > 0 ? (
+      </SectionHead>
+      {shown.length > 0 ? (
         <ul className="ui-list">
-          {shownReminders.map((s) => (
+          {shown.map((s) => (
             <ReminderItem key={s.rule.id} status={s} />
           ))}
         </ul>
@@ -138,25 +132,20 @@ export function HomePage() {
           <Button onClick={() => sheet.open({ kind: 'reminderRule' })}>新增提醒規則</Button>
         </div>
       )}
-      {urgent.length === 0 && state.reminders.length > 0 ? (
-        <div className="page-hint">
-          👍 目前沒有快到期的保養
-        </div>
-      ) : null}
-      <div className="page-hint">
-        {hint('reminders', desktop)}
-      </div>
+      {urgent.length === 0 && state.reminders.length > 0 ? <div className="page-hint">👍 目前沒有快到期的保養</div> : null}
+      <div className="page-hint">{hint('reminders', desktop)}</div>
     </>
   );
+}
 
-  const deadlineSection = (
+function UpcomingDeadlines() {
+  const { state } = useVehicleContext();
+  const sheet = useFormSheet();
+  const due = state.deadlines.filter((d) => d.level !== 'ok');
+  const deadlines = due.concat(state.deadlines.filter((d) => d.level === 'ok')).slice(0, 3);
+  return (
     <>
-      <div className="ui-section-head">
-        <h2>證件與費用到期</h2>
-        <button type="button" onClick={() => sheet.open({ kind: 'deadline' })}>
-          新增
-        </button>
-      </div>
+      <SectionHead title="證件與費用到期" onAdd={() => sheet.open({ kind: 'deadline' })} />
       {deadlines.length > 0 ? (
         <ul className="ui-list">
           {deadlines.map((d) => (
@@ -168,16 +157,24 @@ export function HomePage() {
       )}
     </>
   );
+}
 
-  const economy = (
+function EconomySection() {
+  return (
     <>
-      <div className="ui-section-head">
-        <h2>油耗</h2>
+      <SectionHead title="油耗">
         <Link to="/stats">統計</Link>
-      </div>
+      </SectionHead>
       <EconomyCard />
     </>
   );
+}
+
+export function HomePage() {
+  const { engine } = useServices();
+  const status = useSyncStatus();
+  const history = useHistory();
+  const desktop = useIsDesktop();
 
   return (
     <Page
@@ -202,19 +199,19 @@ export function HomePage() {
         <div className="home-columns">
           <div>
             <VehicleCard />
-            {economy}
+            <EconomySection />
           </div>
           <div>
-            {reminders}
-            {deadlineSection}
+            <ReminderSection />
+            <UpcomingDeadlines />
           </div>
         </div>
       ) : (
         <>
           <VehicleCard />
-          {reminders}
-          {deadlineSection}
-          {economy}
+          <ReminderSection />
+          <UpcomingDeadlines />
+          <EconomySection />
         </>
       )}
       <div style={{ height: 24 }} />

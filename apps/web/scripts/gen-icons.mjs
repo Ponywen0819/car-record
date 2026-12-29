@@ -87,30 +87,26 @@ function background(y) {
   return BG_TOP.map((c, i) => Math.round(c + (BG_BOTTOM[i] - c) * y));
 }
 
+const SUPERSAMPLES = 4;
+
+function samplePixel(px, py, size) {
+  const sum = [0, 0, 0];
+  for (let sy = 0; sy < SUPERSAMPLES; sy++) {
+    for (let sx = 0; sx < SUPERSAMPLES; sx++) {
+      const x = (px + (sx + 0.5) / SUPERSAMPLES) / size;
+      const y = (py + (sy + 0.5) / SUPERSAMPLES) / size;
+      const color = shade(x, y) ?? background(y);
+      for (let i = 0; i < 3; i++) sum[i] += color[i];
+    }
+  }
+  return sum.map((v) => Math.round(v / SUPERSAMPLES ** 2));
+}
+
 function render(size) {
   const rgba = new Uint8Array(size * size * 4);
-  const ss = 4;
   for (let py = 0; py < size; py++) {
     for (let px = 0; px < size; px++) {
-      let r = 0;
-      let g = 0;
-      let b = 0;
-      for (let sy = 0; sy < ss; sy++) {
-        for (let sx = 0; sx < ss; sx++) {
-          const x = (px + (sx + 0.5) / ss) / size;
-          const y = (py + (sy + 0.5) / ss) / size;
-          const c = shade(x, y) ?? background(y);
-          r += c[0];
-          g += c[1];
-          b += c[2];
-        }
-      }
-      const n = ss * ss;
-      const o = (py * size + px) * 4;
-      rgba[o] = Math.round(r / n);
-      rgba[o + 1] = Math.round(g / n);
-      rgba[o + 2] = Math.round(b / n);
-      rgba[o + 3] = 255;
+      rgba.set([...samplePixel(px, py, size), 255], (py * size + px) * 4);
     }
   }
   return rgba;

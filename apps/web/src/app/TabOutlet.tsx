@@ -1,12 +1,12 @@
 import { useLayoutEffect, useRef, type ReactNode } from 'react';
 import { Redirect, Route, Switch, useLocation } from 'react-router-dom';
 
-export interface TabDef {
+interface TabDef {
   path: string;
   render: () => ReactNode;
 }
 
-export interface TabOutletProps {
+interface TabOutletProps {
   tabs: readonly TabDef[];
   children?: ReactNode;
   redirectUnknownTo?: string;

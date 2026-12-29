@@ -1,14 +1,12 @@
-import { useRef, useState } from 'react';
 import { DEADLINE_KINDS } from '@car-record/shared';
 import type { FormProps } from '../../app/formRequest';
 import { useServices } from '../../app/services';
 import { useVehicleContext } from '../../app/vehicleContext';
-import { Button, ChipSelect } from '@ponywen0819/ui-kit';
+import { ChipField } from '../../components/ChipField';
 import { FormLayout } from '../../components/FormLayout';
 import { NumberInput, TextArea, TextInput } from '../../components/NumberInput';
-import { errorMessage } from '../forms/formKit';
+import { DeleteButton, useRecordDeletion } from '../forms/recordDeletion';
 import { useFormChrome } from '../forms/useFormChrome';
-import { deleteWithUndo } from '../dashboard/undoableActions';
 import { useDeadlineForm } from './useDeadlineForm';
 
 export function DeadlineForm(props: FormProps<Extract<FormProps['request'], { kind: 'deadline' }>>) {
@@ -17,27 +15,15 @@ export function DeadlineForm(props: FormProps<Extract<FormProps['request'], { ki
   const record = props.request.record;
   const form = useDeadlineForm({ db, vehicle, record });
   const chrome = useFormChrome(props, form, form.isEdit ? '已更新到期提醒' : '已新增到期提醒');
-  const [deleting, setDeleting] = useState(false);
-  const [deleteError, setDeleteError] = useState<string | null>(null);
-  const deleteBusy = useRef(false);
+  const { deleting, deleteError, onDelete } = useRecordDeletion({
+    table: 'deadlines',
+    id: record?.id,
+    what: `「${record?.label}」`,
+    saving: form.saving,
+    onUndoable: props.onUndoable,
+  });
   const { values, setField, errors } = form;
   const busy = form.saving || deleting;
-
-  const onDelete = async () => {
-    if (!record || deleteBusy.current || form.saving) return;
-    deleteBusy.current = true;
-    setDeleting(true);
-    setDeleteError(null);
-    try {
-      const undoable = await deleteWithUndo(db, 'deadlines', record.id, `「${record.label}」`);
-      props.onUndoable(undoable);
-    } catch (e) {
-      setDeleteError(errorMessage(e));
-    } finally {
-      deleteBusy.current = false;
-      setDeleting(false);
-    }
-  };
 
   return (
     <FormLayout
@@ -51,15 +37,12 @@ export function DeadlineForm(props: FormProps<Extract<FormProps['request'], { ki
       saving={busy}
       error={chrome.saveError ?? deleteError}
     >
-      <div className="field">
-        <span className="field-label">類型</span>
-        <ChipSelect
-          label="類型"
-          options={DEADLINE_KINDS.map((k) => ({ value: k.key, label: k.label }))}
-          selected={[values.kind]}
-          onToggle={form.selectKind}
-        />
-      </div>
+      <ChipField
+        label="類型"
+        options={DEADLINE_KINDS.map((k) => ({ value: k.key, label: k.label }))}
+        selected={[values.kind]}
+        onToggle={form.selectKind}
+      />
       <TextInput label="名稱" value={values.label} onChange={(v) => setField('label', v)} error={errors.label} enterKeyHint="next" />
       <TextInput label="到期日" type="date" value={values.dueDate} onChange={(v) => setField('dueDate', v)} error={errors.dueDate} />
       <div className="field-row">
@@ -67,11 +50,7 @@ export function DeadlineForm(props: FormProps<Extract<FormProps['request'], { ki
         <NumberInput label="每隔（選填）" suffix="個月" inputMode="numeric" value={values.repeatEveryMonths} onChange={(v) => setField('repeatEveryMonths', v)} error={errors.repeatEveryMonths} enterKeyHint="done" hint="完成後自動排下一次" />
       </div>
       <TextArea label="備註" value={values.note} onChange={(v) => setField('note', v)} />
-      {record ? (
-        <Button variant="danger" className="form-delete" disabled={busy} onClick={() => void onDelete()}>
-          {deleting ? '刪除中…' : '刪除此到期提醒'}
-        </Button>
-      ) : null}
+      {record ? <DeleteButton label="刪除此到期提醒" disabled={busy} deleting={deleting} onDelete={onDelete} /> : null}
     </FormLayout>
   );
 }

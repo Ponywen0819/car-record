@@ -54,11 +54,14 @@ export function addDays(date: string, days: number): string {
   return fromEpochDay(epochDay(date) + Math.trunc(days));
 }
 
+function fromMonthIndex(index: number): { y: number; m: number } {
+  const y = Math.floor(index / 12);
+  return { y, m: index - y * 12 + 1 };
+}
+
 export function addMonths(date: string, months: number): string {
   const { y, m, d } = parseISODate(date);
-  const index = y * 12 + (m - 1) + Math.trunc(months);
-  const ny = Math.floor(index / 12);
-  const nm = index - ny * 12 + 1;
+  const { y: ny, m: nm } = fromMonthIndex(y * 12 + (m - 1) + Math.trunc(months));
   return formatISODate(ny, nm, Math.min(d, daysInMonth(ny, nm)));
 }
 
@@ -72,18 +75,16 @@ export function monthOf(date: string): string {
 
 export function startOfNextMonth(date: string): string {
   const { y, m } = parseISODate(date);
-  const index = y * 12 + m;
-  const ny = Math.floor(index / 12);
-  return formatISODate(ny, index - ny * 12 + 1, 1);
+  const next = fromMonthIndex(y * 12 + m);
+  return formatISODate(next.y, next.m, 1);
 }
 
 export function lastNMonths(today: string, n: number): string[] {
   const { y, m } = parseISODate(today);
   const out: string[] = [];
   for (let i = n - 1; i >= 0; i--) {
-    const index = y * 12 + (m - 1) - i;
-    const ny = Math.floor(index / 12);
-    out.push(`${pad4(ny)}-${pad2(index - ny * 12 + 1)}`);
+    const month = fromMonthIndex(y * 12 + (m - 1) - i);
+    out.push(`${pad4(month.y)}-${pad2(month.m)}`);
   }
   return out;
 }

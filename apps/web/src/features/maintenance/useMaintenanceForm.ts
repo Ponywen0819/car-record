@@ -1,26 +1,19 @@
 import { useCallback, useMemo } from 'react';
-import {
-  maintenanceItemLabel,
-  maintenanceItemsFor,
-  type MaintenanceKind,
-  type MaintenanceRecord,
-} from '@car-record/shared';
-import { dueItemKeys, lastValue, type ReceiptInvoiceFill, type ReminderStatus } from '../../domain';
+import type { MaintenanceKind, MaintenanceRecord } from '@car-record/shared';
+import { dueItemKeys, lastValue, type ReminderStatus } from '../../domain';
 import { saveRecord, type Draft } from '../../db/repository';
-import { compact, formatInputNumber, isBlank, parseDecimal } from '../../lib/format';
-import type { ChipOption } from '@ponywen0819/ui-kit';
+import { compact, formatInputNumber, parseDecimal } from '../../lib/format';
+import { entryIdentity, useEntryForm, useReceiptInvoice } from '../forms/entryForm';
 import {
   isValidISODate,
+  maintenanceItemOptions,
   readNumber,
   trimOrUndefined,
-  useFormState,
-  useOdometerGuard,
-  useSaving,
   type EntryFormContext,
   type SubmitResult,
 } from '../forms/formKit';
 
-export interface MaintenanceFormValues {
+interface MaintenanceFormValues {
   date: string;
   odometer: string;
   kind: MaintenanceKind;
@@ -32,14 +25,18 @@ export interface MaintenanceFormValues {
   invoiceNumber: string;
 }
 
-export type ApplyMaintenanceInvoiceResult = { ok: true } | { ok: false; duplicateOf: MaintenanceRecord };
-
 export interface UseMaintenanceFormOptions extends EntryFormContext {
   maintenanceRecords: MaintenanceRecord[];
   reminderStatuses: ReminderStatus[];
   record?: MaintenanceRecord;
   duplicateOf?: MaintenanceRecord;
   preselect?: string[];
+}
+
+function itemCostInputs(items: MaintenanceRecord['items']): Record<string, string> {
+  return Object.fromEntries(
+    items.filter((i) => i.cost !== undefined).map((i) => [i.itemKey, formatInputNumber(i.cost)]),
+  );
 }
 
 function initialValues(o: UseMaintenanceFormOptions, dueKeys: string[]): MaintenanceFormValues {
@@ -50,9 +47,7 @@ function initialValues(o: UseMaintenanceFormOptions, dueKeys: string[]): Mainten
       odometer: formatInputNumber(r.odometer),
       kind: r.kind,
       items: r.items.map((i) => i.itemKey),
-      itemCosts: Object.fromEntries(
-        r.items.filter((i) => i.cost !== undefined).map((i) => [i.itemKey, formatInputNumber(i.cost)]),
-      ),
+      itemCosts: itemCostInputs(r.items),
       cost: formatInputNumber(r.cost),
       shop: r.shop ?? '',
       note: r.note ?? '',
@@ -65,9 +60,7 @@ function initialValues(o: UseMaintenanceFormOptions, dueKeys: string[]): Mainten
     odometer: formatInputNumber(o.estimate),
     kind: d?.kind ?? 'scheduled',
     items: o.preselect ?? d?.items.map((i) => i.itemKey) ?? dueKeys,
-    itemCosts: d
-      ? Object.fromEntries(d.items.filter((i) => i.cost !== undefined).map((i) => [i.itemKey, formatInputNumber(i.cost)]))
-      : {},
+    itemCosts: d ? itemCostInputs(d.items) : {},
     cost: formatInputNumber(d?.cost),
     shop: d?.shop ?? lastValue(o.maintenanceRecords, 'shop') ?? '',
     note: d?.note ?? '',
@@ -75,27 +68,40 @@ function initialValues(o: UseMaintenanceFormOptions, dueKeys: string[]): Mainten
   };
 }
 
+function validate(values: MaintenanceFormValues) {
+  const errors: Record<string, string> = {};
+  if (!isValidISODate(values.date)) errors.date = '請選擇日期';
+  const odometer = readNumber(values.odometer, 'odometer', errors, { required: '請輸入里程' });
+  if (values.items.length === 0) errors.items = '請至少選擇一個項目';
+  const items = values.items.map((itemKey) => {
+    const cost = readNumber(values.itemCosts[itemKey] ?? '', `itemCost.${itemKey}`, errors);
+    return cost === undefined ? { itemKey } : { itemKey, cost };
+  });
+  const cost = readNumber(values.cost, 'cost', errors);
+  return { errors, odometer, items, cost };
+}
+
+function sumItemCosts(items: { cost?: number }[]): number | undefined {
+  if (!items.some((i) => i.cost !== undefined)) return undefined;
+  return items.reduce((sum, i) => sum + (i.cost ?? 0), 0);
+}
+
+function enteredItemCosts(values: MaintenanceFormValues): { cost?: number }[] {
+  return values.items.map((key) => {
+    const cost = parseDecimal(values.itemCosts[key] ?? '');
+    return { cost: cost !== undefined && Number.isFinite(cost) ? cost : undefined };
+  });
+}
+
 export function useMaintenanceForm(o: UseMaintenanceFormOptions) {
   const dueKeys = useMemo(() => dueItemKeys(o.reminderStatuses), [o.reminderStatuses]);
-  const form = useFormState(() => initialValues(o, dueKeys));
-  const { values, setValues, setErrors } = form;
-  const guard = useOdometerGuard(o.readings, o.record?.id);
-  const { saving, run } = useSaving();
+  const form = useEntryForm(o, () => initialValues(o, dueKeys));
+  const { values, setValues, setErrors, clearErrors, guard, run } = form;
+  const applyInvoice = useReceiptInvoice(form, o.maintenanceRecords, o.record?.id);
 
-  const itemOptions = useMemo<ChipOption[]>(() => {
-    const base = maintenanceItemsFor(o.vehicle.fuelType).map((i) => ({ value: i.key, label: i.label }));
-    const extra = values.items
-      .filter((k) => !base.some((b) => b.value === k))
-      .map((k) => ({ value: k, label: maintenanceItemLabel(k) }));
-    return [...base, ...extra];
-  }, [o.vehicle.fuelType, values.items]);
-
-  const setField = useCallback(
-    <K extends keyof MaintenanceFormValues>(key: K, value: MaintenanceFormValues[K]) => {
-      if (key === 'odometer' || key === 'date') guard.reset();
-      form.setField(key, value);
-    },
-    [form, guard],
+  const itemOptions = useMemo(
+    () => maintenanceItemOptions(o.vehicle.fuelType, values.items),
+    [o.vehicle.fuelType, values.items],
   );
 
   const toggleItem = useCallback(
@@ -104,109 +110,44 @@ export function useMaintenanceForm(o: UseMaintenanceFormOptions) {
         ...prev,
         items: prev.items.includes(key) ? prev.items.filter((k) => k !== key) : [...prev.items, key],
       }));
-      setErrors((e) => ({ ...e, items: undefined }));
+      clearErrors('items');
     },
-    [setValues, setErrors],
+    [setValues, clearErrors],
   );
 
   const setItemCost = useCallback(
     (key: string, raw: string) => {
       setValues((prev) => ({ ...prev, itemCosts: { ...prev.itemCosts, [key]: raw } }));
-      const errKey = `itemCost.${key}`;
-      setErrors((prev) => {
-        if (!(errKey in prev)) return prev;
-        const next = { ...prev };
-        delete next[errKey];
-        return next;
-      });
+      clearErrors(`itemCost.${key}`);
     },
-    [setValues, setErrors],
-  );
-
-  const applyInvoice = useCallback(
-    (fill: ReceiptInvoiceFill): ApplyMaintenanceInvoiceResult => {
-      const duplicate = o.maintenanceRecords.find(
-        (r) =>
-          (r.deletedAt === undefined || r.deletedAt === null) &&
-          r.id !== o.record?.id &&
-          r.invoiceNumber === fill.invoiceNumber,
-      );
-      if (duplicate) return { ok: false, duplicateOf: duplicate };
-
-      setValues((prev) => ({
-        ...prev,
-        date: fill.date,
-        cost: formatInputNumber(fill.total),
-        invoiceNumber: fill.invoiceNumber,
-        note: fill.note ? (isBlank(prev.note) ? fill.note : `${prev.note}\n${fill.note}`) : prev.note,
-      }));
-      guard.reset();
-      setErrors((prev) => {
-        const next = { ...prev };
-        delete next.date;
-        delete next.cost;
-        delete next.note;
-        delete next.invoiceNumber;
-        return next;
-      });
-      return { ok: true };
-    },
-    [o.maintenanceRecords, o.record?.id, setValues, guard, setErrors],
+    [setValues, clearErrors],
   );
 
   const submit = useCallback(async (): Promise<SubmitResult<MaintenanceRecord>> => {
-    const errors: Record<string, string> = {};
-    if (!isValidISODate(values.date)) errors.date = '請選擇日期';
-    const odometer = readNumber(values.odometer, 'odometer', errors, { required: '請輸入里程' });
-    if (values.items.length === 0) errors.items = '請至少選擇一個項目';
-    const items = values.items.map((itemKey) => {
-      const cost = readNumber(values.itemCosts[itemKey] ?? '', `itemCost.${itemKey}`, errors);
-      return cost === undefined ? { itemKey } : { itemKey, cost };
-    });
-    let cost = readNumber(values.cost, 'cost', errors);
+    const { errors, odometer, items, cost } = validate(values);
     setErrors(errors);
     if (Object.keys(errors).length > 0 || odometer === undefined) return { ok: false, reason: 'invalid' };
     if (!guard.allow(odometer, values.date)) return { ok: false, reason: 'warning' };
 
-    if (cost === undefined && items.some((i) => i.cost !== undefined)) {
-      cost = items.reduce((sum, i) => sum + (i.cost ?? 0), 0);
-    }
-    const legacyPhotos = o.record?.photoIds && o.record.photoIds.length > 0 ? o.record.photoIds : undefined;
     const draft = compact({
-      id: o.record?.id,
-      createdAt: o.record?.createdAt,
-      vehicleId: o.vehicle.id,
+      ...entryIdentity(o.record, o.vehicle.id),
       date: values.date,
       odometer,
       kind: values.kind,
       shop: trimOrUndefined(values.shop),
       items,
-      cost,
+      cost: cost ?? sumItemCosts(items),
       invoiceNumber: values.invoiceNumber || undefined,
       note: trimOrUndefined(values.note),
-      photoIds: legacyPhotos,
     });
     return run(() => saveRecord(o.db, 'maintenance', draft as Draft<'maintenance'>, o.now?.()));
   }, [values, setErrors, guard, o, run]);
 
-  const itemsTotal = useMemo(() => {
-    let sum = 0;
-    let any = false;
-    for (const k of values.items) {
-      const raw = values.itemCosts[k];
-      if (!raw) continue;
-      const n = parseDecimal(raw);
-      if (n !== undefined && Number.isFinite(n)) {
-        sum += n;
-        any = true;
-      }
-    }
-    return any ? sum : null;
-  }, [values.items, values.itemCosts]);
+  const itemsTotal = useMemo(() => sumItemCosts(enteredItemCosts(values)) ?? null, [values]);
 
   return {
     values,
-    setField,
+    setField: form.setField,
     applyInvoice,
     toggleItem,
     setItemCost,
@@ -216,7 +157,7 @@ export function useMaintenanceForm(o: UseMaintenanceFormOptions) {
     errors: form.errors,
     warning: guard.warning,
     dirty: form.dirty,
-    saving,
+    saving: form.saving,
     isEdit: o.record !== undefined,
     submit,
   };

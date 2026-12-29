@@ -1,24 +1,10 @@
-import type { PGlite, Transaction } from '@electric-sql/pglite';
-import type { Database, Queryable } from '../database';
+import type { PGlite } from '@electric-sql/pglite';
+import { queryableFrom, type Database } from '../database';
 
-function wrap(q: PGlite | Transaction): Queryable {
+export function pgliteDatabase(pg: PGlite): Database {
   return {
-    async query<T>(sql: string, params: readonly unknown[] = []) {
-      const res = await q.query<T>(sql, params as unknown[]);
-      return { rows: res.rows };
-    },
-  };
-}
-
-export function pgliteDatabase(pg: PGlite, onClose: () => Promise<void> = async () => {}): Database {
-  let closed = false;
-  return {
-    ...wrap(pg),
-    transaction: (fn) => pg.transaction((tx) => fn(wrap(tx))),
-    async close() {
-      if (closed) return;
-      closed = true;
-      await onClose();
-    },
+    ...queryableFrom(pg),
+    transaction: (fn) => pg.transaction((tx) => fn(queryableFrom(tx))),
+    close: async () => {},
   };
 }

@@ -1,6 +1,6 @@
 import { Button } from '@ponywen0819/ui-kit';
 
-export interface RowAction {
+interface RowAction {
   label: string;
   onClick: () => void;
   tone?: 'danger';

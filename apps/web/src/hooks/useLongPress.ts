@@ -1,12 +1,12 @@
 import { useCallback, useEffect, useRef, type FocusEvent, type MouseEvent, type PointerEvent } from 'react';
 
-export interface LongPressOptions {
+interface LongPressOptions {
   delay?: number;
   moveTolerance?: number;
   onClick?: (e: MouseEvent) => void;
 }
 
-export interface LongPressHandlers {
+interface LongPressHandlers {
   onPointerDown: (e: PointerEvent) => void;
   onPointerMove: (e: PointerEvent) => void;
   onPointerUp: () => void;

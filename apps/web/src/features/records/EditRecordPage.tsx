@@ -3,11 +3,10 @@ import { BackButton, Page, PageHeader } from '@ponywen0819/ui-kit';
 import { useHistory, type RouteComponentProps } from 'react-router-dom';
 import { useVehicleContext } from '../../app/vehicleContext';
 import { FormHost } from '../../app/FormHost';
-import type { FormRequest } from '../../app/formRequest';
 import { useDiscardGuard } from '../../app/useDiscardGuard';
 import { useGoBack } from '../../app/useGoBack';
 import { useIsDesktop } from '../../hooks/useMediaQuery';
-import type { RecordTable } from './recordsModel';
+import { findEditRequest } from './recordsModel';
 
 export function EditRecordPage(props: RouteComponentProps<{ table: string; id: string }>) {
   const { table, id } = props.match.params;
@@ -17,24 +16,7 @@ export function EditRecordPage(props: RouteComponentProps<{ table: string; id: s
   const guard = useDiscardGuard(useIsDesktop());
   const dirtyRef = useRef(false);
 
-  const request: FormRequest | null = (() => {
-    switch (table as RecordTable) {
-      case 'fuel': {
-        const record = data.fuel.find((r) => r.id === id);
-        return record ? { kind: 'fuel', record } : null;
-      }
-      case 'maintenance': {
-        const record = data.maintenance.find((r) => r.id === id);
-        return record ? { kind: 'maintenance', record } : null;
-      }
-      case 'expenses': {
-        const record = data.expenses.find((r) => r.id === id);
-        return record ? { kind: 'expense', record } : null;
-      }
-      default:
-        return null;
-    }
-  })();
+  const request = findEditRequest(data, table, id);
 
   const noop = useCallback(() => {}, []);
   const onDirtyChange = useCallback((d: boolean) => {

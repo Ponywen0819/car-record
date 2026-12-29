@@ -1,7 +1,6 @@
 import type { Change, Mutation, PullResponse, TableName } from '@car-record/shared';
 import type { Database, Queryable } from './database';
 
-
 export const MIGRATIONS: readonly (readonly string[])[] = [
   [
     `CREATE TABLE meta (
@@ -46,9 +45,9 @@ export const MIGRATIONS: readonly (readonly string[])[] = [
   ['CREATE UNIQUE INDEX applied_mutations_rev ON applied_mutations (rev)'],
 ];
 
-export type ApplyResult = { status: 'applied' | 'duplicate'; rev: number };
+type ApplyResult = { status: 'applied' | 'duplicate'; rev: number };
 
-export interface HistoryEntry {
+interface HistoryEntry {
   rev: number;
   data: Record<string, unknown>;
   replacedAt: number;
@@ -71,9 +70,29 @@ export async function migrate(db: Database): Promise<void> {
   });
 }
 
+async function writeMutation(tx: Queryable, { mutationId, table, record }: Mutation, rev: number, now: number) {
+  await tx.query(
+    `INSERT INTO record_history (table_name, id, data, rev, replaced_at)
+           SELECT table_name, id, data, rev, $3 FROM records WHERE table_name = $1 AND id = $2`,
+    [table, record.id, now],
+  );
+  await tx.query(
+    `INSERT INTO records (table_name, id, data, rev, deleted_at, updated_at)
+           VALUES ($1, $2, $3::jsonb, $4, $5, $6)
+           ON CONFLICT (table_name, id) DO UPDATE SET
+             data = excluded.data, rev = excluded.rev,
+             deleted_at = excluded.deleted_at, updated_at = excluded.updated_at`,
+    [table, record.id, JSON.stringify({ ...record, rev }), rev, record.deletedAt ?? null, record.updatedAt],
+  );
+  await tx.query(
+    'INSERT INTO applied_mutations (mutation_id, table_name, record_id, rev, applied_at) VALUES ($1, $2, $3, $4, $5)',
+    [mutationId, table, record.id, rev, now],
+  );
+}
+
 export class Store {
   private constructor(
-    readonly db: Database,
+    private readonly db: Database,
     private readonly now: () => number,
   ) {}
 
@@ -88,38 +107,21 @@ export class Store {
 
   async applyMutations(mutations: readonly Mutation[]): Promise<ApplyResult[]> {
     if (mutations.length === 0) return [];
-    return this.db.transaction(async (tx: Queryable) => {
+    return this.db.transaction(async (tx) => {
       const now = this.now();
       const { rows } = await tx.query<{ value: number }>("SELECT value FROM meta WHERE key = 'rev' FOR UPDATE");
       let rev = rows[0]!.value;
       const results: ApplyResult[] = [];
-      for (const m of mutations) {
+      for (const mutation of mutations) {
         const seen = await tx.query<{ rev: number }>('SELECT rev FROM applied_mutations WHERE mutation_id = $1', [
-          m.mutationId,
+          mutation.mutationId,
         ]);
         if (seen.rows[0]) {
           results.push({ status: 'duplicate', rev: seen.rows[0].rev });
           continue;
         }
         rev++;
-        const record = m.record;
-        await tx.query(
-          `INSERT INTO record_history (table_name, id, data, rev, replaced_at)
-           SELECT table_name, id, data, rev, $3 FROM records WHERE table_name = $1 AND id = $2`,
-          [m.table, record.id, now],
-        );
-        await tx.query(
-          `INSERT INTO records (table_name, id, data, rev, deleted_at, updated_at)
-           VALUES ($1, $2, $3::jsonb, $4, $5, $6)
-           ON CONFLICT (table_name, id) DO UPDATE SET
-             data = excluded.data, rev = excluded.rev,
-             deleted_at = excluded.deleted_at, updated_at = excluded.updated_at`,
-          [m.table, record.id, JSON.stringify({ ...record, rev }), rev, record.deletedAt ?? null, record.updatedAt],
-        );
-        await tx.query(
-          'INSERT INTO applied_mutations (mutation_id, table_name, record_id, rev, applied_at) VALUES ($1, $2, $3, $4, $5)',
-          [m.mutationId, m.table, record.id, rev, now],
-        );
+        await writeMutation(tx, mutation, rev, now);
         results.push({ status: 'applied', rev });
       }
       await tx.query("UPDATE meta SET value = $1 WHERE key = 'rev'", [rev]);

@@ -1,6 +1,5 @@
 import { z } from 'zod';
 
-
 export const isoDateSchema = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Expected YYYY-MM-DD');
 const nonNeg = z.number().finite().nonnegative();
 const positive = z.number().finite().positive();
@@ -20,7 +19,6 @@ export type ExpenseCategory = (typeof EXPENSE_CATEGORY_KEYS)[number];
 export const DEADLINE_KIND_KEYS = ['insurance', 'inspection', 'license', 'tax', 'fuel_fee', 'other'] as const;
 export type DeadlineKind = (typeof DEADLINE_KIND_KEYS)[number];
 
-
 export const baseRecordSchema = z.object({
   id: z.string().min(1),
   createdAt: z.number().int(),
@@ -38,7 +36,6 @@ const entryCommon = vehicleScoped.extend({
   invoiceNumber: z.string().regex(/^[A-Z]{2}\d{8}$/).optional(),
   photoIds: z.array(z.string().min(1)).optional(),
 });
-
 
 export const vehicleSchema = baseRecordSchema.extend({
   name: z.string().min(1),
@@ -106,13 +103,11 @@ export const deadlineSchema = vehicleScoped.extend({
 });
 
 export type Vehicle = z.infer<typeof vehicleSchema>;
-export type MaintenanceItem = z.infer<typeof maintenanceItemSchema>;
 export type MaintenanceRecord = z.infer<typeof maintenanceRecordSchema>;
 export type FuelRecord = z.infer<typeof fuelRecordSchema>;
 export type ExpenseRecord = z.infer<typeof expenseRecordSchema>;
 export type ReminderRule = z.infer<typeof reminderRuleSchema>;
 export type Deadline = z.infer<typeof deadlineSchema>;
-export type BaseRecord = z.infer<typeof baseRecordSchema>;
 
 export const TABLES = ['vehicles', 'maintenance', 'fuel', 'expenses', 'reminderRules', 'deadlines'] as const;
 export type TableName = (typeof TABLES)[number];
@@ -136,25 +131,22 @@ export interface TableRecordMap {
 }
 export type AnyRecord = TableRecordMap[TableName];
 
-
 export const PUSH_MAX_MUTATIONS = 500;
 export const PULL_DEFAULT_LIMIT = 500;
 export const PULL_MAX_LIMIT = 1000;
 
-const mutationVariants = TABLES.map((t) =>
-  z.object({ mutationId: z.string().min(1), table: z.literal(t), record: recordSchemas[t] }),
-);
+function unionByTable<Variant extends z.ZodObject>(variantFor: (table: TableName) => Variant) {
+  return z.discriminatedUnion('table', TABLES.map(variantFor) as [Variant, ...Variant[]]);
+}
 
-export const mutationSchema = z.discriminatedUnion(
-  'table',
-  mutationVariants as unknown as [(typeof mutationVariants)[number], ...(typeof mutationVariants)[number][]],
+export const mutationSchema = unionByTable((t) =>
+  z.object({ mutationId: z.string().min(1), table: z.literal(t), record: recordSchemas[t] }),
 );
 export type Mutation = { [T in TableName]: { mutationId: string; table: T; record: TableRecordMap[T] } }[TableName];
 
 export const pushRequestSchema = z.object({
   mutations: z.array(mutationSchema).max(PUSH_MAX_MUTATIONS),
 });
-export type PushRequest = { mutations: Mutation[] };
 
 export const PUSH_STATUSES = ['applied', 'duplicate', 'rejected'] as const;
 export const pushResultSchema = z.object({
@@ -168,11 +160,7 @@ export type PushResult = z.infer<typeof pushResultSchema>;
 export const pushResponseSchema = z.object({ results: z.array(pushResultSchema) });
 export type PushResponse = z.infer<typeof pushResponseSchema>;
 
-const changeVariants = TABLES.map((t) => z.object({ table: z.literal(t), record: recordSchemas[t] }));
-export const changeSchema = z.discriminatedUnion(
-  'table',
-  changeVariants as unknown as [(typeof changeVariants)[number], ...(typeof changeVariants)[number][]],
-);
+const changeSchema = unionByTable((t) => z.object({ table: z.literal(t), record: recordSchemas[t] }));
 export type Change = { [T in TableName]: { table: T; record: TableRecordMap[T] } }[TableName];
 
 export const pullResponseSchema = z.object({
