@@ -2,11 +2,6 @@ import Dexie from 'dexie';
 import { afterEach, describe, expect, it } from 'vitest';
 import { createDb, type CarDB } from '../db';
 
-/**
- * Photos were removed from the app. A phone that ran v0.2.0 has an IndexedDB with a `photos`
- * store (compressed receipt pictures waiting for upload); opening it with the new schema must
- * drop that store and keep every record and the outbox.
- */
 
 const opened: Dexie[] = [];
 afterEach(async () => {
@@ -31,7 +26,6 @@ describe('CarDB schema', () => {
 
   it('upgrades a v0.2.0 database: drops photos, keeps records and the outbox', async () => {
     const dbName = name();
-    // The v0.2.0 schema (CarDB version 1).
     const old = new Dexie(dbName);
     old.version(1).stores({
       vehicles: 'id',

@@ -9,13 +9,11 @@ const UPDATE_MESSAGE = {
   unavailable: '暫時無法套用更新，請再試一次。',
 };
 
-/** Keeps the update available until the user chooses to reload. */
 export function SwUpdatePrompt() {
   const [state, setState] = useState<keyof typeof UPDATE_MESSAGE>('idle');
   useEffect(() => {
     const show = () => setState((current) => current === 'applying' ? current : 'ready');
     window.addEventListener(SW_UPDATE_EVENT, show);
-    // A worker can be waiting before React attaches the event listener.
     if (hasWaitingUpdate()) show();
     return () => window.removeEventListener(SW_UPDATE_EVENT, show);
   }, []);

@@ -5,7 +5,6 @@ import { OverlayProvider } from '@ponywen0819/ui-kit';
 import { FORM_TITLE_ID, FormSheetProvider, useFormSheet } from './FormSheet';
 import type { FormHostProps } from './FormHost';
 
-// The real forms need the database; a stand-in form exercises only the sheet's wiring.
 vi.mock('./FormHost', () => ({
   FormHost: (p: FormHostProps) => (
     <div>
@@ -85,7 +84,6 @@ describe('FormSheetProvider', () => {
     await userEvent.click(screen.getByRole('button', { name: 'edit a field' }));
     await userEvent.click(screen.getByRole('button', { name: '儲存' }));
     await userEvent.click(screen.getByRole('button', { name: 'open' }));
-    // the form was dirty before saving; the new one is clean, so 取消 closes at once
     await userEvent.click(screen.getByRole('button', { name: '取消' }));
     expect(screen.queryByRole('button', { name: '捨棄' })).not.toBeInTheDocument();
     await waitFor(() => expect(screen.queryByRole('dialog', { name: '記加油' })).not.toBeInTheDocument());
@@ -122,11 +120,9 @@ describe('FormSheetProvider', () => {
     );
     await userEvent.click(screen.getByRole('button', { name: 'open fuel' }));
     await userEvent.click(screen.getByRole('button', { name: 'edit a field' }));
-    // Trigger opening another form programmatically (like a deep link) while dirty
     await userEvent.click(screen.getByRole('button', { name: 'open expense', hidden: true }));
     expect(await screen.findByRole('button', { name: '捨棄' })).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: '繼續編輯' }));
-    // Still dirty: pressing 取消 must still ask
     await userEvent.click(screen.getByRole('button', { name: '取消' }));
     expect(await screen.findByRole('button', { name: '捨棄' })).toBeInTheDocument();
   });

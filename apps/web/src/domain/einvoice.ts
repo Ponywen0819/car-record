@@ -1,10 +1,5 @@
 import { daysInMonth, formatISODate } from './dates';
 
-/**
- * Taiwan e-invoice proof (電子發票證明聯) QR code parser, per MOF spec
- * 「電子發票證明聯一維及二維條碼規格說明」Ver 1.9.
- */
-
 export class EInvoiceError extends Error {
   constructor(message: string) {
     super(message);
@@ -13,7 +8,7 @@ export class EInvoiceError extends Error {
   }
 }
 
-export interface EInvoiceItem {
+interface EInvoiceItem {
   name: string;
   quantity: number;
   unitPrice: number;
@@ -21,7 +16,6 @@ export interface EInvoiceItem {
 
 export interface EInvoice {
   invoiceNumber: string;
-  /** ISO date 'YYYY-MM-DD'. */
   date: string;
   randomCode: string;
   salesAmount: number;
@@ -60,14 +54,6 @@ const B64_CHARS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz012345678
 const B64_LOOKUP = new Int8Array(128).fill(-1);
 for (let i = 0; i < B64_CHARS.length; i++) {
   B64_LOOKUP[B64_CHARS.charCodeAt(i)] = i;
-}
-
-function latin1Slice(bytes: Uint8Array, start: number, end: number): string {
-  let out = '';
-  for (let i = start; i < end; i++) {
-    out += String.fromCharCode(bytes[i]!);
-  }
-  return out;
 }
 
 function concatBytes(a: Uint8Array, b: Uint8Array): Uint8Array {
@@ -132,95 +118,90 @@ function parseItems(text: string, recordedCount: number): EInvoiceItem[] {
   return items;
 }
 
-/**
- * Parse one or two Taiwan e-invoice QR code byte payloads (order-independent;
- * unrelated QR codes in the scan batch are ignored).
- */
-export function parseEInvoice(codes: readonly Uint8Array[]): EInvoice {
-  let left: Uint8Array | undefined;
-  let headerMatch: RegExpExecArray | null = null;
-  let right: Uint8Array | undefined;
+function decodePayload(encoding: string, left: Uint8Array, right: Uint8Array | undefined): string {
+  const rightPayload = right ? right.subarray(2) : new Uint8Array(0);
+  if (encoding === '0') return new TextDecoder('big5').decode(concatBytes(left, rightPayload));
+  if (encoding === '1') return new TextDecoder('utf-8').decode(concatBytes(left, rightPayload));
+  if (encoding !== '2') throw new EInvoiceError(`Unsupported e-invoice encoding: ${encoding}`);
+  const separateRuns = left.includes(0x3d);
+  const bytes = separateRuns
+    ? concatBytes(decodeBase64(left), decodeBase64(rightPayload))
+    : decodeBase64(concatBytes(left, rightPayload), !right);
+  return new TextDecoder('utf-8').decode(bytes);
+}
 
+function latin1Slice(bytes: Uint8Array, start: number, end: number): string {
+  let out = '';
+  for (let i = start; i < end; i++) {
+    out += String.fromCharCode(bytes[i]!);
+  }
+  return out;
+}
+
+function findMetadataColons(left: Uint8Array) {
+  const colon2 = left.length > 88 && left[88] === COLON ? 88 : left.indexOf(COLON, HEADER_LEN + 1);
+  const colon3 = colon2 === -1 ? -1 : left.indexOf(COLON, colon2 + 1);
+  const colon4 = colon3 === -1 ? -1 : left.indexOf(COLON, colon3 + 1);
+  if (colon2 === -1 || colon3 === -1 || colon4 === -1) {
+    throw new EInvoiceError('Malformed e-invoice QR metadata');
+  }
+  return { colon2, colon3, colon4, colon5: left.indexOf(COLON, colon4 + 1) };
+}
+
+function readItems(left: Uint8Array, right: Uint8Array | undefined): EInvoiceItem[] {
+  const { colon2, colon3, colon4, colon5 } = findMetadataColons(left);
+  const recordedStr = latin1Slice(left, colon2 + 1, colon3).trim();
+  const encoding = latin1Slice(left, colon4 + 1, colon5 === -1 ? left.length : colon5).trim();
+  if (!/^\d+$/.test(recordedStr)) {
+    throw new EInvoiceError(`Invalid recorded item count: ${recordedStr}`);
+  }
+  const leftPayload = colon5 === -1 ? new Uint8Array(0) : left.subarray(colon5 + 1);
+  return parseItems(decodePayload(encoding, leftPayload, right), Number(recordedStr));
+}
+
+function matchHeader(code: Uint8Array): RegExpExecArray | null {
+  if (code.length < HEADER_LEN || (code.length !== HEADER_LEN && code[HEADER_LEN] !== COLON)) return null;
+  return HEADER_RE.exec(latin1Slice(code, 0, HEADER_LEN));
+}
+
+function findQrPair(codes: readonly Uint8Array[]) {
+  let left: { code: Uint8Array; header: RegExpExecArray } | undefined;
+  let right: Uint8Array | undefined;
   for (const code of codes) {
     if (!right && code.length >= 2 && code[0] === STAR && code[1] === STAR) {
       right = code;
-      continue;
-    }
-    if (!left && code.length >= HEADER_LEN && (code.length === HEADER_LEN || code[HEADER_LEN] === COLON)) {
-      const m = HEADER_RE.exec(latin1Slice(code, 0, HEADER_LEN));
-      if (m) {
-        left = code;
-        headerMatch = m;
-      }
+    } else if (!left) {
+      const header = matchHeader(code);
+      if (header) left = { code, header };
     }
   }
+  if (!left) throw new EInvoiceError('No Taiwan e-invoice left QR code found');
+  return { left, right };
+}
 
-  if (!left || !headerMatch) {
-    throw new EInvoiceError('No Taiwan e-invoice left QR code found');
-  }
-
-  const invoiceNumber = headerMatch[1]!;
-  const year = Number(headerMatch[2]) + 1911;
-  const month = Number(headerMatch[3]);
-  const day = Number(headerMatch[4]);
+function parseHeader(header: RegExpExecArray): Omit<EInvoice, 'items'> {
+  const year = Number(header[2]) + 1911;
+  const month = Number(header[3]);
+  const day = Number(header[4]);
   if (month < 1 || month > 12 || day < 1 || day > daysInMonth(year, month)) {
-    throw new EInvoiceError(`Invalid e-invoice ROC date: ${headerMatch[2]}${headerMatch[3]}${headerMatch[4]}`);
+    throw new EInvoiceError(`Invalid e-invoice ROC date: ${header[2]}${header[3]}${header[4]}`);
   }
-  const date = formatISODate(year, month, day);
-  const randomCode = headerMatch[5]!;
-  const salesAmount = Number.parseInt(headerMatch[6]!, 16);
-  const totalAmount = Number.parseInt(headerMatch[7]!, 16);
-  const buyerId = headerMatch[8]!;
-  const sellerId = headerMatch[9]!;
-
-  let items: EInvoiceItem[] = [];
-  if (left.length > HEADER_LEN) {
-    const colon2 = left.length > 88 && left[88] === COLON ? 88 : left.indexOf(COLON, HEADER_LEN + 1);
-    const colon3 = colon2 === -1 ? -1 : left.indexOf(COLON, colon2 + 1);
-    const colon4 = colon3 === -1 ? -1 : left.indexOf(COLON, colon3 + 1);
-    if (colon2 === -1 || colon3 === -1 || colon4 === -1) {
-      throw new EInvoiceError('Malformed e-invoice QR metadata');
-    }
-    const colon5 = left.indexOf(COLON, colon4 + 1);
-    const recordedStr = latin1Slice(left, colon2 + 1, colon3).trim();
-    const encoding = latin1Slice(left, colon4 + 1, colon5 === -1 ? left.length : colon5).trim();
-    if (!/^\d+$/.test(recordedStr)) {
-      throw new EInvoiceError(`Invalid recorded item count: ${recordedStr}`);
-    }
-    const recordedCount = Number(recordedStr);
-    const leftPayload = colon5 === -1 ? new Uint8Array(0) : left.subarray(colon5 + 1);
-    const rightPayload = right ? right.subarray(2) : new Uint8Array(0);
-
-    let decoded = '';
-    if (encoding === '0') {
-      decoded = new TextDecoder('big5').decode(concatBytes(leftPayload, rightPayload));
-    } else if (encoding === '1') {
-      decoded = new TextDecoder('utf-8').decode(concatBytes(leftPayload, rightPayload));
-    } else if (encoding === '2') {
-      // Some issuers emit one Base64 stream split across left and right QR codes (MOF spec),
-      // while others encode left and right as two independent padded Base64 runs.
-      const separateRuns = leftPayload.includes(0x3d);
-      const bytes = separateRuns
-        ? concatBytes(decodeBase64(leftPayload), decodeBase64(rightPayload))
-        : decodeBase64(concatBytes(leftPayload, rightPayload), !right);
-      decoded = new TextDecoder('utf-8').decode(bytes);
-    } else {
-      throw new EInvoiceError(`Unsupported e-invoice encoding: ${encoding}`);
-    }
-
-    items = parseItems(decoded, recordedCount);
-  }
-
   return {
-    invoiceNumber,
-    date,
-    randomCode,
-    salesAmount,
-    totalAmount,
-    buyerId,
-    sellerId,
-    items,
+    invoiceNumber: header[1]!,
+    date: formatISODate(year, month, day),
+    randomCode: header[5]!,
+    salesAmount: Number.parseInt(header[6]!, 16),
+    totalAmount: Number.parseInt(header[7]!, 16),
+    buyerId: header[8]!,
+    sellerId: header[9]!,
   };
+}
+
+export function parseEInvoice(codes: readonly Uint8Array[]): EInvoice {
+  const { left, right } = findQrPair(codes);
+  const header = parseHeader(left.header);
+  const items = left.code.length > HEADER_LEN ? readItems(left.code, right) : [];
+  return { ...header, items };
 }
 
 const isFuelItem = (item: EInvoiceItem): boolean =>
@@ -237,7 +218,6 @@ function detectFuelGrade(name: string): string | undefined {
   return undefined;
 }
 
-/** Extract fuel form prefill values from a parsed e-invoice, or undefined if not a fuel receipt. */
 export function fuelFromInvoice(inv: EInvoice): FuelInvoiceFill | undefined {
   const fuel = inv.items.find(isPositiveFuelItem);
   if (!fuel) return undefined;
@@ -258,7 +238,6 @@ export function fuelFromInvoice(inv: EInvoice): FuelInvoiceFill | undefined {
   return out;
 }
 
-/** Extract date, invoice total, and an item summary note for maintenance / expense forms. */
 export function receiptFromInvoice(inv: EInvoice): ReceiptInvoiceFill {
   return {
     invoiceNumber: inv.invoiceNumber,

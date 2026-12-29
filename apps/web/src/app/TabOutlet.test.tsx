@@ -56,7 +56,7 @@ describe('TabOutlet', () => {
 
     fireEvent.click(screen.getByRole('link', { name: 'go home' }));
     expect(screen.getByRole('button', { name: 'home 1' })).toBeVisible();
-    expect(onMount).toHaveBeenCalledTimes(2); // home once, records once
+    expect(onMount).toHaveBeenCalledTimes(2);
   });
 
   it('non-tab routes render over the tabs, which stay mounted underneath', () => {
@@ -128,7 +128,6 @@ describe('TabOutlet', () => {
     fireEvent.scroll(homeScroll);
 
     fireEvent.click(screen.getByRole('link', { name: 'go records' }));
-    // Simulate Safari/Chromium resetting scrollTop when display:none hides the slot
     homeScroll.scrollTop = 0;
 
     fireEvent.click(screen.getByRole('link', { name: 'go home' }));

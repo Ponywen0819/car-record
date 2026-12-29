@@ -1,94 +1,25 @@
-import { useMemo } from 'react';
 import type { FormProps } from '../../app/formRequest';
-import { useServices } from '../../app/services';
-import { useVehicleContext } from '../../app/vehicleContext';
-import { ChipSelect } from '@ponywen0819/ui-kit';
+import { ChipField } from '../../components/ChipField';
 import { FormLayout, MoreFieldsButton, SwitchRow } from '../../components/FormLayout';
-import { NumberInput, TextArea, TextInput } from '../../components/NumberInput';
-import { findInvoiceDuplicate } from '../../db/repository';
+import { NumberInput, TextArea } from '../../components/NumberInput';
 import { formatKm } from '../../lib/format';
+import { DateField, OdometerField, SuggestionInput } from '../forms/EntryFields';
+import { useEntryContext, useInvoiceScan } from '../forms/entryForm';
 import { ReceiptScanButton } from '../forms/ReceiptScanButton';
 import { useFormChrome } from '../forms/useFormChrome';
 import { scanFuelReceipt } from './receiptScan';
-import { useFuelForm } from './useFuelForm';
+import { useFuelForm, type PriceField } from './useFuelForm';
 
 const GRADES = ['92', '95', '98', '柴油'];
 
-export function dateHint(date: string, today: string): string | undefined {
-  if (date === today) return '今天';
-  return undefined;
-}
-
-export function FuelForm(props: FormProps<Extract<FormProps['request'], { kind: 'fuel' }>>) {
-  const { db } = useServices();
-  const { vehicle, data, state, today } = useVehicleContext();
-  const form = useFuelForm({
-    db,
-    vehicle,
-    readings: state.readings,
-    estimate: state.estimate?.value ?? null,
-    today,
-    fuelRecords: data.fuel,
-    record: props.request.record,
-    duplicateOf: props.request.duplicateOf,
-  });
-  const chrome = useFormChrome(props, form, form.isEdit ? '已更新加油紀錄' : '已儲存加油紀錄');
-  const ev = vehicle.fuelType === 'ev';
+function FuelPriceFields({ form, amountLabel }: { form: ReturnType<typeof useFuelForm>; amountLabel: string }) {
   const { values, setField, errors } = form;
-
-  const onScan = async (file: File) => {
-    const res = await scanFuelReceipt(file);
-    if (!res.ok) return { ok: false as const, message: res.message };
-    const dup = await findInvoiceDuplicate(db, res.fill.invoiceNumber, props.request.record?.id);
-    if (dup) {
-      return { ok: false as const, message: `這張發票已在 ${dup.record.date} 記錄過` };
-    }
-    const applied = form.applyInvoice(res.fill);
-    if (!applied.ok) {
-      return { ok: false as const, message: `這張發票已在 ${applied.duplicateOf.date} 記錄過` };
-    }
-    return {
-      ok: true as const,
-      message: `已從發票 ${res.fill.invoiceNumber} 填入日期、油量、單價、總價，請確認里程與是否加滿`,
-    };
-  };
-
-  const stations = useMemo(
-    () => Array.from(new Set(data.fuel.map((f) => f.station).filter((s): s is string => !!s))).slice(0, 20),
-    [data.fuel],
-  );
-  const last = state.estimate?.last;
-  const odoHint = last ? `上次 ${formatKm(last.odometer)}（${last.date}）` : undefined;
-  const derivedHint = (f: 'amount' | 'unitPrice' | 'total') => (form.derived === f ? '自動計算' : undefined);
-
+  const derivedHint = (field: PriceField) => (form.derived === field ? '自動計算' : undefined);
   return (
-    <FormLayout
-      title={form.isEdit ? (ev ? '編輯充電' : '編輯加油') : ev ? '記充電' : '記加油'}
-      chrome={props.chrome}
-      onCancel={props.onCancel}
-      onSave={() => void chrome.save()}
-      saving={form.saving}
-      warning={form.warning}
-      error={chrome.saveError}
-    >
-      {!ev ? <ReceiptScanButton onScan={onScan} /> : null}
-      <div className="field-row">
-        <TextInput label="日期" type="date" value={values.date} onChange={(v) => setField('date', v)} error={errors.date} hint={dateHint(values.date, today)} />
-        <NumberInput
-          label="里程"
-          suffix="km"
-          inputMode="numeric"
-          value={values.odometer}
-          onChange={(v) => setField('odometer', v)}
-          selectOnFocus
-          enterKeyHint="next"
-          error={errors.odometer}
-          hint={odoHint}
-        />
-      </div>
+    <>
       <div className="field-row">
         <NumberInput
-          label={ev ? '電量' : '油量'}
+          label={amountLabel}
           suffix={form.unit}
           value={values.amount}
           onChange={(v) => setField('amount', v)}
@@ -115,34 +46,63 @@ export function FuelForm(props: FormProps<Extract<FormProps['request'], { kind: 
         error={errors.unitPrice}
         hint={derivedHint('unitPrice') ?? '總價、油量、單價填任兩個即可'}
       />
+    </>
+  );
+}
+
+export function FuelForm(props: FormProps<Extract<FormProps['request'], { kind: 'fuel' }>>) {
+  const { context, data, state } = useEntryContext();
+  const { vehicle } = context;
+  const form = useFuelForm({
+    ...context,
+    fuelRecords: data.fuel,
+    record: props.request.record,
+    duplicateOf: props.request.duplicateOf,
+  });
+  const chrome = useFormChrome(props, form, form.isEdit ? '已更新加油紀錄' : '已儲存加油紀錄');
+  const ev = vehicle.fuelType === 'ev';
+  const { values, setField, errors } = form;
+
+  const onScan = useInvoiceScan(scanFuelReceipt, props.request.record?.id, form.applyInvoice, '日期、油量、單價、總價，請確認里程與是否加滿');
+  const last = state.estimate?.last;
+  const odoHint = last ? `上次 ${formatKm(last.odometer)}（${last.date}）` : undefined;
+
+  return (
+    <FormLayout
+      title={form.isEdit ? (ev ? '編輯充電' : '編輯加油') : ev ? '記充電' : '記加油'}
+      chrome={props.chrome}
+      onCancel={props.onCancel}
+      onSave={() => void chrome.save()}
+      saving={form.saving}
+      warning={form.warning}
+      error={chrome.saveError}
+    >
+      {!ev ? <ReceiptScanButton onScan={onScan} /> : null}
+      <div className="field-row">
+        <DateField value={values.date} error={errors.date} onChange={(v) => setField('date', v)} />
+        <OdometerField value={values.odometer} error={errors.odometer} hint={odoHint} onChange={(v) => setField('odometer', v)} />
+      </div>
+      <FuelPriceFields form={form} amountLabel={ev ? '電量' : '油量'} />
       <SwitchRow
         label={ev ? '充飽' : '加滿'}
         hint="計算油耗需要加滿的紀錄"
         checked={values.isFull}
         onChange={(v) => setField('isFull', v)}
       />
-      <TextInput
+      <SuggestionInput
         label={ev ? '充電站' : '加油站'}
         value={values.station}
         onChange={(v) => setField('station', v)}
-        list="station-options"
-        enterKeyHint="done"
+        listId="station-options"
+        history={data.fuel.map((f) => f.station)}
       />
-      <datalist id="station-options">
-        {stations.map((s) => (
-          <option key={s} value={s} />
-        ))}
-      </datalist>
       {!ev ? (
-        <div className="field">
-          <span className="field-label">油品</span>
-          <ChipSelect
-            label="油品"
-            options={GRADES.map((g) => ({ value: g, label: g }))}
-            selected={values.grade ? [values.grade] : []}
-            onToggle={(g) => setField('grade', values.grade === g ? '' : g)}
-          />
-        </div>
+        <ChipField
+          label="油品"
+          options={GRADES.map((g) => ({ value: g, label: g }))}
+          selected={values.grade ? [values.grade] : []}
+          onToggle={(g) => setField('grade', values.grade === g ? '' : g)}
+        />
       ) : null}
       {chrome.advanced ? (
         <TextArea label="備註" value={values.note} onChange={(v) => setField('note', v)} />

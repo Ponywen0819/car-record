@@ -3,7 +3,7 @@ import { Field } from '@ponywen0819/ui-kit';
 
 type EnterKeyHint = 'enter' | 'done' | 'go' | 'next' | 'previous' | 'search' | 'send';
 
-export interface NumberInputProps {
+interface NumberInputProps {
   label: string;
   value: string;
   onChange: (value: string) => void;
@@ -12,7 +12,6 @@ export interface NumberInputProps {
   error?: string | null;
   placeholder?: string;
   enterKeyHint?: EnterKeyHint;
-  /** Select everything on focus so only the last digits need retyping (odometer). */
   selectOnFocus?: boolean;
   inputMode?: 'decimal' | 'numeric';
   onEnter?: () => void;
@@ -29,7 +28,6 @@ function selectAll(el: HTMLInputElement) {
   }
 }
 
-/** Native text input with the decimal keypad (SPEC §5.3: better than type=number on iOS). */
 export function NumberInput(props: NumberInputProps) {
   return (
     <Field
@@ -57,7 +55,6 @@ export function NumberInput(props: NumberInputProps) {
             if (!props.selectOnFocus) return;
             const el = e.currentTarget;
             selectAll(el);
-            // iOS resets the selection after focusing; select again on the next tick.
             setTimeout(() => {
               if (document.activeElement === el) selectAll(el);
             }, 0);
@@ -74,7 +71,7 @@ export function NumberInput(props: NumberInputProps) {
   );
 }
 
-export interface TextInputProps {
+interface TextInputProps {
   label: string;
   value: string;
   onChange: (value: string) => void;

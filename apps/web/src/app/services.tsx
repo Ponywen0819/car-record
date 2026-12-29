@@ -34,10 +34,6 @@ export function useSyncStatus(): SyncStatus {
   return status;
 }
 
-/**
- * Stand-in used when the real engine cannot be created: the app keeps working locally and
- * the sync chip shows the error.
- */
 export function createFailedEngine(message: string): SyncEngine {
   const status: SyncStatus = { state: 'error', pending: 0, failed: 0, lastError: message };
   return {

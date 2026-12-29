@@ -23,9 +23,6 @@ describe('firstRunState', () => {
   });
 
   it('keeps showing the create-vehicle form during a background re-sync once one sync succeeded', () => {
-    // A background re-sync (interval timer, visibilitychange, online) must not bounce
-    // back to the spinner and wipe the form the user is filling in. Once one sync has
-    // succeeded, an empty local list is a fact, not a loading state.
     expect(firstRunState(s({ state: 'syncing', lastSyncAt: 1_000 }))).toBe('noVehicles');
   });
 
@@ -37,9 +34,6 @@ describe('firstRunState', () => {
 
 describe('firstRunView', () => {
   it('keeps the create-vehicle form mounted once the user proceeds offline, even while a retry syncs', () => {
-    // The offline-retry backoff flips the engine to 'syncing' (→ 'initializing'); the
-    // form the user is filling in must stay mounted rather than being swapped for a
-    // spinner and wiped.
     expect(firstRunView('initializing', true)).toBe('onboarding');
     expect(firstRunView('syncFailed', true)).toBe('onboarding');
   });

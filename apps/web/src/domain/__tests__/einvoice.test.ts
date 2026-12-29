@@ -1,24 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { EInvoiceError, fuelFromInvoice, parseEInvoice, receiptFromInvoice, type EInvoice } from '../einvoice';
 
-/**
- * Taiwan e-invoice proof (電子發票證明聯) QR codes, per the MOF spec
- * 「電子發票證明聯一維及二維條碼規格說明」Ver 1.9 (2022-05-10), chapter 貳.
- *
- * Left QR: 77 fixed chars — track no. (10) · ROC date yyyMMdd (7) · random code (4) ·
- * sales amount hex (8) · total amount hex (8) · buyer id (8) · seller id (8) · AES/Base64 (24) —
- * then ':'-separated: self-use area (10) : items recorded in the QR codes : items on the invoice :
- * encoding (0 Big5, 1 UTF-8, 2 Base64) : name:qty:unitPrice:… (continued in the right QR).
- * Right QR: '**' followed by the continuation.
- */
 
-// The spec's own example header (date 102-05-23, total 0x154 = 340, seller 01234567).
 const HEADER = 'AB112233441020523999900000144000001540000000001234567ydXZt4LAN1UHN/j1juVcRA==';
 
 const latin = (s: string) => new Uint8Array([...s].map((c) => c.charCodeAt(0)));
 const utf8 = (s: string) => new TextEncoder().encode(s);
 
-/** Big5-encode via a reverse map of the platform's Big5 decoder. */
 let big5Map: Map<string, number[]> | undefined;
 function big5(s: string): Uint8Array {
   if (!big5Map) {
@@ -110,7 +98,7 @@ describe('parseEInvoice — the spec examples', () => {
 
   it('preserves header and complete prefix items when Base64 left QR is scanned alone and ends at len % 4 === 1', () => {
     const fullB64 = Buffer.from('95無鉛汽油:30.12:31.6:礦泉水:1:20', 'utf8').toString('base64');
-    const truncated = fullB64.slice(0, 5); // len % 4 === 1
+    const truncated = fullB64.slice(0, 5);
     const inv = parseEInvoice([latin(`${HEADER}:**********:2:2:2:${truncated}`)]);
     expect(inv.invoiceNumber).toBe('AB11223344');
     expect(inv.totalAmount).toBe(0x154);

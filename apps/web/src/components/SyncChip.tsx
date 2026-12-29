@@ -1,6 +1,6 @@
 import type { SyncStatus } from '../sync/engine';
 
-export type Tone = 'success' | 'warning' | 'medium' | 'danger' | 'primary';
+type Tone = 'success' | 'warning' | 'medium' | 'danger' | 'primary';
 
 const ERROR_LABELS: Record<string, string> = {
   unauthorized: '未授權',
@@ -14,7 +14,6 @@ export function syncChipInfo(status: SyncStatus): { label: string; tone: Tone } 
       tone: 'medium',
     };
   }
-  // No 「同步錯誤：」 prefix: it gets cut off in the phone header.
   if (status.lastError === 'login-required') return { label: '請重新登入', tone: 'danger' };
   if (status.state === 'error') {
     const reason = status.lastError ? (ERROR_LABELS[status.lastError] ?? status.lastError) : undefined;
@@ -27,8 +26,6 @@ export function syncChipInfo(status: SyncStatus): { label: string; tone: Tone } 
 
 export function SyncChip(props: { status: SyncStatus; onTap: () => void; reload?: () => void }) {
   const info = syncChipInfo(props.status);
-  // With failed uploads a plain "sync now" would be a no-op — the tap leads to the details.
-  // A full navigation is the only way to reach the auth proxy's login page.
   const needsLogin = props.status.lastError === 'login-required';
   const tapHint = needsLogin ? '點一下重新登入' : props.status.failed > 0 ? '點一下查看上傳失敗原因' : '點一下立即同步';
   return (

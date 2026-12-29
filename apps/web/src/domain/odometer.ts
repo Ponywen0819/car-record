@@ -15,7 +15,6 @@ export function compareReadings(a: OdometerReading, b: OdometerReading): number 
 
 const sortReadings = (readings: OdometerReading[]) => [...readings].sort(compareReadings);
 
-/** All odometer readings for one vehicle's records, sorted by date then odometer. */
 export function collectReadings(input: {
   vehicle?: Vehicle;
   fuel: FuelRecord[];
@@ -47,10 +46,6 @@ function rate(sorted: OdometerReading[]): number | null {
   return km < 0 ? null : km / days;
 }
 
-/**
- * Average km per day. Uses readings within the last `windowDays` (default 90) if that
- * window has >= 2 readings spanning >= 1 day; otherwise all readings. null if not computable.
- */
 export function estimateDailyKm(readings: OdometerReading[], today: string, windowDays = 90): number | null {
   const sorted = sortReadings(readings);
   const cutoff = addDays(today, -windowDays);
@@ -59,14 +54,12 @@ export function estimateDailyKm(readings: OdometerReading[], today: string, wind
 }
 
 export interface OdometerEstimate {
-  /** Rounded km. Equals last.odometer when dailyKm is null or last reading is today. */
   value: number;
   last: OdometerReading;
   dailyKm: number | null;
   isEstimated: boolean;
 }
 
-/** null when there are no readings. */
 export function estimateOdometer(readings: OdometerReading[], today: string): OdometerEstimate | null {
   const sorted = sortReadings(readings);
   const last = sorted[sorted.length - 1];
@@ -82,11 +75,6 @@ export type OdometerCheck =
   | { ok: false; reason: 'lower_than_previous'; previous: OdometerReading }
   | { ok: false; reason: 'higher_than_next'; next: OdometerReading };
 
-/**
- * Validate a new/edited reading against the others (odometer must not decrease over time).
- * `excludeRecordId` skips the record being edited. Same-day readings never conflict.
- * Reports the most restrictive conflicting reading (highest earlier / lowest later).
- */
 export function checkOdometer(
   value: number,
   date: string,

@@ -2,10 +2,6 @@ import { useCallback, useEffect, useState } from 'react';
 import type { FormProps } from '../../app/formRequest';
 import type { SubmitResult } from './formKit';
 
-/**
- * Glue between a form view-model and its container: reports dirtiness, runs submit and
- * translates the result into onSaved / an inline error, manages the "advanced fields" toggle.
- */
 export function useFormChrome<T>(
   props: Pick<FormProps, 'onDirtyChange' | 'onSaved' | 'expanded' | 'onExpand' | 'chrome'>,
   form: { dirty: boolean; submit: () => Promise<SubmitResult<T>> },

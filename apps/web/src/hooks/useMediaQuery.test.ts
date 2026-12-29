@@ -2,7 +2,6 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { act, renderHook } from '@testing-library/react';
 import { DESKTOP_QUERY, isDesktopNow, useIsDesktop, useMediaQuery } from './useMediaQuery';
 
-/** A controllable matchMedia: `set(true)` flips every query and fires change listeners. */
 function fakeMatchMedia(initial: boolean) {
   let matches = initial;
   const listeners = new Set<(e: MediaQueryListEvent) => void>();

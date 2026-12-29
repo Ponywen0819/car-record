@@ -2,13 +2,13 @@ import type { ReactNode } from 'react';
 import { FUEL_TYPES, FUEL_TYPE_LABELS, type Vehicle } from '@car-record/shared';
 import type { FormChrome } from '../../app/formRequest';
 import { useServices } from '../../app/services';
-import { ChipSelect } from '@ponywen0819/ui-kit';
+import { ChipField } from '../../components/ChipField';
 import { FormLayout, MoreFieldsButton } from '../../components/FormLayout';
 import { NumberInput, TextInput } from '../../components/NumberInput';
 import { useFormChrome } from '../forms/useFormChrome';
 import { useVehicleForm } from './useVehicleForm';
 
-export interface VehicleFormProps {
+interface VehicleFormProps {
   record?: Vehicle;
   chrome: FormChrome;
   expanded: boolean;
@@ -39,15 +39,12 @@ export function VehicleForm(props: VehicleFormProps) {
     >
       {props.intro}
       <TextInput label="名稱／車牌" value={values.name} onChange={(v) => setField('name', v)} error={errors.name} placeholder="例如：小白、ABC-1234" enterKeyHint="next" />
-      <div className="field">
-        <span className="field-label">燃料類型</span>
-        <ChipSelect
-          label="燃料類型"
-          options={FUEL_TYPES.map((f) => ({ value: f, label: FUEL_TYPE_LABELS[f] }))}
-          selected={[values.fuelType]}
-          onToggle={(f) => setField('fuelType', f)}
-        />
-      </div>
+      <ChipField
+        label="燃料類型"
+        options={FUEL_TYPES.map((f) => ({ value: f, label: FUEL_TYPE_LABELS[f] }))}
+        selected={[values.fuelType]}
+        onToggle={(f) => setField('fuelType', f)}
+      />
       <div className="field-row">
         <TextInput label="品牌" value={values.brand} onChange={(v) => setField('brand', v)} enterKeyHint="next" />
         <TextInput label="車型" value={values.model} onChange={(v) => setField('model', v)} enterKeyHint="next" />

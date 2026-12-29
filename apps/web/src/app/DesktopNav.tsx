@@ -7,10 +7,8 @@ import { TopNav } from './TopNav';
 import { createShortcutHandler } from './shortcuts';
 import { SyncChip } from '../components/SyncChip';
 
-/** Overlays that own the keyboard while open. */
 const OVERLAY_SELECTOR = '[aria-modal="true"], [role="menu"]';
 
-/** Top navigation wired to the router, vehicle selection, form sheet and sync engine. */
 export function DesktopNav() {
   const history = useHistory();
   const sheet = useFormSheet();
@@ -29,7 +27,6 @@ export function DesktopNav() {
       status={
         <SyncChip
           status={status}
-          // failed uploads need the details page — a plain sync would be a no-op
           onTap={status.failed > 0 ? () => history.push('/settings') : () => void engine.syncNow()}
         />
       }
@@ -37,7 +34,6 @@ export function DesktopNav() {
   );
 }
 
-/** N = new fuel record, G H/R/S/T/C = go to a page (desktop; harmless elsewhere). */
 export function useKeyboardShortcuts() {
   const history = useHistory();
   const sheet = useFormSheet();

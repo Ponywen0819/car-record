@@ -27,7 +27,6 @@ export interface VehicleState {
   deadlines: DeadlineStatus[];
 }
 
-/** Everything the screens derive from one vehicle's records. */
 export function deriveVehicleState(data: VehicleData, today: string): VehicleState {
   const { vehicle, fuel, maintenance, expenses } = data;
   const readings = collectReadings({ vehicle, fuel, maintenance, expenses });
@@ -54,12 +53,10 @@ export function deriveVehicleState(data: VehicleData, today: string): VehicleSta
 
 const urgent = (level: string) => level === 'overdue' || level === 'soon';
 
-/** App icon badge: overdue + soon reminders and deadlines. */
 export function badgeCount(state: Pick<VehicleState, 'reminders' | 'deadlines'>): number {
   return state.reminders.filter((r) => urgent(r.level)).length + state.deadlines.filter((d) => urgent(d.level)).length;
 }
 
-/** 「剩 320 km／45 天」 */
 export function reminderSummary(s: ReminderStatus): string {
   if (s.level === 'unknown') return '尚無紀錄，請登錄上次保養';
   const parts: string[] = [];

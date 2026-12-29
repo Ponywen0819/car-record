@@ -84,10 +84,6 @@ describe('registerServiceWorker', () => {
   });
 
   it('reloads after confirming an update that appeared during the very first session', async () => {
-    // hadController is false at registration (first-ever visit), but an update
-    // installs and the user confirms it in the same session — the page must still
-    // reload, otherwise the old bundle keeps running against a worker that has
-    // already purged the chunks it lazy-loads.
     const { container } = fakeSw({ hasController: false, waiting: true });
     const reload = vi.fn();
     await registerServiceWorker({ serviceWorker: container } as unknown as Navigator, reload);
@@ -135,7 +131,7 @@ describe('registerServiceWorker', () => {
       reg.installing = worker;
       listeners['updatefound']![0]!(new Event('updatefound'));
       await vi.advanceTimersByTimeAsync(60_000);
-      expect(seen).not.toHaveBeenCalled(); // still installing, even past 30s
+      expect(seen).not.toHaveBeenCalled();
       worker.state = 'installed';
       reg.waiting = worker;
       worker.dispatchEvent(new Event('statechange'));
@@ -158,7 +154,6 @@ describe('registerServiceWorker', () => {
       first.dispatchEvent(new Event('statechange'));
       expect(seen).not.toHaveBeenCalled();
 
-      // Failed install with controller
       container.controller = {};
       const failed = makeWorker('installing');
       reg.installing = failed;
@@ -175,12 +170,10 @@ describe('registerServiceWorker', () => {
     const { container, reg } = fakeSw({ hasController: true, waiting: true });
     const reload = vi.fn();
     await registerServiceWorker({ serviceWorker: container } as unknown as Navigator, reload);
-    // Another tab confirms SKIP_WAITING: reg.waiting clears and controllerchange fires here.
     reg.waiting = null;
     container.dispatchEvent(new Event('controllerchange'));
-    expect(reload).not.toHaveBeenCalled(); // did not interrupt this tab
+    expect(reload).not.toHaveBeenCalled();
     expect(hasWaitingUpdate()).toBe(true);
-    // User later clicks 立即更新 in this tab -> reloads cleanly.
     expect(confirmSwUpdate()).toBe(true);
     expect(reload).toHaveBeenCalledTimes(1);
   });

@@ -21,7 +21,6 @@ async function startServer(apiToken?: string): Promise<ServerApp> {
   return createApp({ apiToken, database: await testDb.open() });
 }
 
-/** fetch → in-process Hono app; throws like a real network failure when offline. */
 function serverFetch(): typeof fetch {
   return (async (input: RequestInfo | URL, init?: RequestInit) => {
     if (!online) throw new TypeError('Failed to fetch');
@@ -132,7 +131,7 @@ describe('client ↔ real server', () => {
     await saveRecord(b.db, 'vehicles', { ...vehicle, name: 'B 改的' });
     online = true;
     await a.engine.syncNow();
-    await b.engine.syncNow(); // B pushed last → wins
+    await b.engine.syncNow();
     await a.engine.syncNow();
 
     expect((await getRecord(a.db, 'vehicles', vehicle.id))?.name).toBe('B 改的');
@@ -185,7 +184,6 @@ describe('client ↔ real server', () => {
   });
 });
 
-/** What pg_dump / pg_restore round-trips, for the tables sync depends on. */
 async function backup() {
   const all = async (table: string) => (await server.store.db.query(`SELECT * FROM ${table}`)).rows;
   const tables = { meta: await all('meta'), records: await all('records'), applied_mutations: await all('applied_mutations') };
@@ -212,14 +210,12 @@ describe('after the server database is restored from an older backup', () => {
     await b.engine.syncNow();
     const restore = await backup();
 
-    // After the backup: a new record, an edit and a delete, all synced to A.
     const later = await saveRecord(a.db, 'fuel', { ...fuel, id: undefined, odometer: 53000 }, Date.now() + 1);
     await saveRecord(a.db, 'vehicles', { ...vehicle, name: '備份後改名' }, Date.now() + 1);
     await softDelete(a.db, 'fuel', fuel.id, Date.now() + 1);
     await a.engine.syncNow();
 
     await restore();
-    // B writes enough that the server's rev passes A's cursor.
     const fromB = [];
     for (let i = 0; i < 6; i++) {
       fromB.push(await saveRecord(b.db, 'fuel', { ...fuel, id: undefined, odometer: 60000 + i }));
@@ -240,7 +236,7 @@ describe('after the server database is restored from an older backup', () => {
     const a = device();
     const b = device();
     const { vehicle } = await addVehicleAndFuel(a.db);
-    const restore = await backup(); // empty server
+    const restore = await backup();
     await a.engine.syncNow();
     await b.engine.syncNow();
 

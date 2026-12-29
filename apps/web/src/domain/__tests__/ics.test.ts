@@ -10,7 +10,7 @@ describe('buildIcs', () => {
   it('builds a calendar with an all-day event', () => {
     const ics = buildIcs([{ uid: 'abc@car-record', title: '換機油', date: '2026-12-31' }], NOW);
     expect(ics.endsWith('\r\n')).toBe(true);
-    expect(ics.replace(/\r\n/g, '')).not.toMatch(/[\r\n]/); // only CRLF line endings
+    expect(ics.replace(/\r\n/g, '')).not.toMatch(/[\r\n]/);
     const ls = lines(ics);
     expect(ls[0]).toBe('BEGIN:VCALENDAR');
     expect(ls).toContain('VERSION:2.0');
@@ -90,13 +90,11 @@ describe('buildIcs', () => {
     const physical = ics.split('\r\n');
     for (const l of physical) {
       expect(bytes(l)).toBeLessThanOrEqual(75);
-      // no lone surrogates
       expect(l).not.toMatch(/[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/);
     }
-    // folding packs lines reasonably full (more than 70 octets for all but the last piece)
     const summaryStart = physical.findIndex((l) => l.startsWith('SUMMARY:'));
     expect(bytes(physical[summaryStart]!)).toBeGreaterThan(70);
-    expect(lines(ics)).toContain(`SUMMARY:${title}`); // full-width punctuation is not escaped
+    expect(lines(ics)).toContain(`SUMMARY:${title}`);
   });
 
   it('does not fold a line of exactly 75 octets', () => {

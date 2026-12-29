@@ -1,12 +1,8 @@
-/**
- * Shared test helpers for the db / sync test suites (not a test file itself).
- */
 import { Blob as NodeBlob } from 'node:buffer';
 import { uuidv7 } from '@car-record/shared';
 import { createDb, type CarDB } from '../db';
 import type { Draft } from '../repository';
 
-/** A fresh, uniquely named Dexie database. Pair with `disposeDb`. */
 export function makeTestDb(): CarDB {
   return createDb(`test-${uuidv7()}`);
 }
@@ -16,10 +12,6 @@ export async function disposeDb(db: CarDB): Promise<void> {
   await db.delete();
 }
 
-/**
- * jsdom's Blob is not structured-cloneable by fake-indexeddb (it comes back as `{}`),
- * so tests use Node's Blob, which is what a real browser Blob behaves like.
- */
 export function testBlob(text = 'jpeg-bytes', type = 'image/jpeg'): Blob {
   return new NodeBlob([text], { type }) as unknown as Blob;
 }

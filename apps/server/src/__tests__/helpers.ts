@@ -12,7 +12,6 @@ afterEach(async () => {
     try {
       await cleanups.pop()!();
     } catch {
-      // ignore cleanup errors (e.g. Windows file locks)
     }
   }
 });
@@ -25,7 +24,6 @@ export function tmpDir(prefix = 'car-record-server-'): string {
   return dir;
 }
 
-/** A fresh, migrated test schema; dropped automatically after the test. */
 export async function testDatabase(): Promise<TestDatabase> {
   const testDb = await createTestDatabase();
   cleanups.unshift(() => testDb.dispose());
@@ -34,13 +32,11 @@ export async function testDatabase(): Promise<TestDatabase> {
 
 export interface TestApp extends ServerApp {
   testDb: TestDatabase;
-  /** Start a second app on the same database schema (a server restart). */
   reopen(opts?: Partial<Omit<CreateAppOptions, 'database'>>): Promise<TestApp>;
 }
 
 type MakeAppOptions = Partial<Omit<CreateAppOptions, 'database'>> & { testDb?: TestDatabase };
 
-/** Create an app on a fresh database schema; closed automatically after each test. */
 export async function makeApp(opts: MakeAppOptions = {}): Promise<TestApp> {
   const { testDb: givenDb, ...appOpts } = opts;
   const testDb = givenDb ?? (await testDatabase());

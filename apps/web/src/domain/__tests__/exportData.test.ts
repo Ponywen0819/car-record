@@ -47,7 +47,6 @@ describe('toCsv', () => {
     expect(toCsv([{ note: ' =SUM(A1)' }], col)).toBe(`${BOM}n\r\n' =SUM(A1)\r\n`);
     expect(toCsv([{ note: '\t=cmd|calc' }], col)).toBe(`${BOM}n\r\n'\t=cmd|calc\r\n`);
     expect(toCsv([{ note: '\r=1+1' }], col)).toBe(`${BOM}n\r\n"'\r=1+1"\r\n`);
-    // Numbers are inert: no quote prefix.
     expect(toCsv([{ cost: -5 }], [{ key: 'cost', header: 'n' }])).toBe(`${BOM}n\r\n-5\r\n`);
   });
 });

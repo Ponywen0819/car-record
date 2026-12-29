@@ -61,7 +61,6 @@ describe('useLongPress', () => {
     const btn = screen.getByRole('button');
     fireEvent.contextMenu(btn);
     expect(onLongPress).toHaveBeenCalledTimes(1);
-    // Desktop right-click must not poison the next keyboard/click activation.
     fireEvent.click(btn);
     expect(onClick).toHaveBeenCalledTimes(1);
   });
@@ -74,7 +73,6 @@ describe('useLongPress', () => {
     fireEvent.pointerDown(btn, { clientX: 10, clientY: 10 });
     vi.advanceTimersByTime(500);
     expect(onLongPress).toHaveBeenCalledTimes(1);
-    // Modal opens (suppresses pointerup/click) then closes and restores focus to btn.
     fireEvent.focus(btn);
     fireEvent.click(btn);
     expect(onClick).toHaveBeenCalledTimes(1);

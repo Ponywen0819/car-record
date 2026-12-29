@@ -2,10 +2,6 @@ import { describe, expect, it } from 'vitest';
 import { MIGRATIONS, migrate } from '../store';
 import { makeApp, testDatabase } from './helpers';
 
-/**
- * Photos were removed: a receipt / work-order picture has no value on its own; the forms scan the
- * e-invoice QR codes instead. The photo API is gone and a migration drops the old photos table.
- */
 describe('photos (removed)', () => {
   it('has no photo upload or download endpoint any more', async () => {
     const { app } = await makeApp();
@@ -28,7 +24,6 @@ describe('photos (removed)', () => {
   it('a database created by v0.2.0 loses its photos table on upgrade, keeping the records', async () => {
     const testDb = await testDatabase();
     const db = await testDb.open();
-    // Bring the schema to v0.2.0 (migration 1 only), with a photo row and a record.
     await db.query('CREATE TABLE schema_migrations (version INTEGER PRIMARY KEY, applied_at BIGINT NOT NULL)');
     for (const statement of MIGRATIONS[0]!) await db.query(statement);
     await db.query('INSERT INTO schema_migrations (version, applied_at) VALUES (1, 0)');

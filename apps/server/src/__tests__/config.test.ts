@@ -5,7 +5,6 @@ import { describe, expect, it } from 'vitest';
 import { loadConfig } from '../config';
 import { tmpDir } from './helpers';
 
-/** Fake server package layout: <root>/apps/server/{src,dist}/main.*, <root>/apps/web/dist/index.html */
 function layout(withWebBuild = true) {
   const root = tmpDir('car-record-layout-');
   const server = path.join(root, 'apps', 'server');
@@ -58,7 +57,7 @@ describe('loadConfig', () => {
     const cfg = loadConfig(
       {
         PORT: '3000',
-        DATA_DIR: '/srv/data', // no longer used: ignored
+        DATA_DIR: '/srv/data',
         API_TOKEN: 'tok',
         STATIC_DIR: '/srv/www',
         DATABASE_URL: 'postgres://car:pw@db.lan:5433/car_record',

@@ -9,16 +9,16 @@ describe('isValidISODate', () => {
   });
 
   it('handles leap years, including the century rules', () => {
-    expect(isValidISODate('2024-02-29')).toBe(true); // regular leap year
-    expect(isValidISODate('2000-02-29')).toBe(true); // divisible by 400 → leap
-    expect(isValidISODate('2026-02-29')).toBe(false); // not a leap year
-    expect(isValidISODate('1900-02-29')).toBe(false); // divisible by 100 but not 400 → not leap
+    expect(isValidISODate('2024-02-29')).toBe(true);
+    expect(isValidISODate('2000-02-29')).toBe(true);
+    expect(isValidISODate('2026-02-29')).toBe(false);
+    expect(isValidISODate('1900-02-29')).toBe(false);
     expect(isValidISODate('1900-02-28')).toBe(true);
   });
 
   it('rejects days that do not exist in the month', () => {
     expect(isValidISODate('2026-02-30')).toBe(false);
-    expect(isValidISODate('2026-04-31')).toBe(false); // April has 30 days
+    expect(isValidISODate('2026-04-31')).toBe(false);
     expect(isValidISODate('2026-05-32')).toBe(false);
   });
 
@@ -34,6 +34,6 @@ describe('isValidISODate', () => {
   it('rejects years below 100 that Date.UTC would silently shift to 1900+y', () => {
     expect(isValidISODate('0026-01-01')).toBe(false);
     expect(isValidISODate('0099-12-31')).toBe(false);
-    expect(isValidISODate('0100-01-01')).toBe(true); // year 100 is representable as-is
+    expect(isValidISODate('0100-01-01')).toBe(true);
   });
 });

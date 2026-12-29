@@ -1,10 +1,3 @@
-/**
- * Client-side IndexedDB (Dexie). This is a CACHE of server data plus an OUTBOX of
- * not-yet-pushed changes — the server is the source of truth (SPEC.md §4.5).
- *
- * Soft-deleted records stay in the cache (with deletedAt) so they can be restored and
- * so pulls stay consistent; UI queries must filter them out.
- */
 import Dexie, { type Table } from 'dexie';
 import type {
   AnyRecord,
@@ -14,11 +7,11 @@ import type {
   MaintenanceRecord,
   ReminderRule,
   TableName,
+  TableRecordMap,
   Vehicle,
 } from '@car-record/shared';
 
 export interface OutboxEntry {
-  /** Auto-increment; push order. */
   seq?: number;
   mutationId: string;
   table: TableName;
@@ -26,12 +19,11 @@ export interface OutboxEntry {
   record: AnyRecord;
   createdAt: number;
   attempts: number;
-  /** 'failed' = server rejected it (4xx); kept for the user to inspect / retry. */
   status: 'pending' | 'failed';
   lastError?: string;
 }
 
-export interface MetaEntry {
+interface MetaEntry {
   key: string;
   value: unknown;
 }
@@ -64,13 +56,11 @@ export class CarDB extends Dexie {
     });
   }
 
-  /** Typed access to a record table by name. */
-  tableFor<T extends TableName>(table: T): Table<import('@car-record/shared').TableRecordMap[T], string> {
+  tableFor<T extends TableName>(table: T): Table<TableRecordMap[T], string> {
     return this.table(table);
   }
 }
 
-/** Meta keys used by the sync engine. */
 export const META_CURSOR = 'cursor';
 export const META_CURSOR_ID = 'cursorId';
 export const META_LAST_SYNC_AT = 'lastSyncAt';

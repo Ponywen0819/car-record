@@ -3,21 +3,13 @@ import type { FuelRecord } from '@car-record/shared';
 import { lastValue, solvePrice, type FuelInvoiceFill, type PriceInput } from '../../domain';
 import { saveRecord, type Draft } from '../../db/repository';
 import { compact, formatInputNumber, isBlank, parseDecimal } from '../../lib/format';
-import {
-  isValidISODate,
-  readNumber,
-  trimOrUndefined,
-  useFormState,
-  useOdometerGuard,
-  useSaving,
-  type EntryFormContext,
-  type SubmitResult,
-} from '../forms/formKit';
+import { entryIdentity, findByInvoiceNumber, useEntryForm, type InvoiceApplyResult } from '../forms/entryForm';
+import { isValidISODate, readNumber, trimOrUndefined, type EntryFormContext, type SubmitResult } from '../forms/formKit';
 
 export type PriceField = 'amount' | 'unitPrice' | 'total';
-export const PRICE_FIELDS: readonly PriceField[] = ['amount', 'unitPrice', 'total'];
+const PRICE_FIELDS: readonly PriceField[] = ['amount', 'unitPrice', 'total'];
 
-export interface FuelFormValues {
+interface FuelFormValues {
   date: string;
   odometer: string;
   amount: string;
@@ -30,24 +22,18 @@ export interface FuelFormValues {
   invoiceNumber: string;
 }
 
-export type ApplyInvoiceResult = { ok: true } | { ok: false; duplicateOf: FuelRecord };
-
 export interface UseFuelFormOptions extends EntryFormContext {
   fuelRecords: FuelRecord[];
-  /** Edit this record. */
   record?: FuelRecord;
-  /** Prefill from this record (duplicate): date / odometer become today's defaults. */
   duplicateOf?: FuelRecord;
 }
 
 interface PriceState {
-  /** Most recently typed price fields (max 2); the third is derived. */
   queue: PriceField[];
   derived: PriceField | null;
 }
 
-/** Pure: apply an edit to one of amount / unitPrice / total and re-derive the third. */
-export function applyPriceEdit(
+function applyPriceEdit(
   values: FuelFormValues,
   state: PriceState,
   field: PriceField,
@@ -115,17 +101,31 @@ function initialValues(o: UseFuelFormOptions): FuelFormValues {
   };
 }
 
+function validate(values: FuelFormValues, noun: string) {
+  const errors: Record<string, string> = {};
+  if (!isValidISODate(values.date)) errors.date = '請選擇日期';
+  const odometer = readNumber(values.odometer, 'odometer', errors, { required: '請輸入里程' });
+  const amount = readNumber(values.amount, 'amount', errors, { required: `請輸入${noun}`, positive: `${noun}需大於 0` });
+  const unitPrice = readNumber(values.unitPrice, 'unitPrice', errors);
+  const total = readNumber(values.total, 'total', errors);
+  return { errors, odometer, amount, unitPrice, total };
+}
+
+function completePrices(amount: number, unitPrice: number | undefined, total: number | undefined) {
+  const solved = unitPrice === undefined || total === undefined ? solvePrice({ amount, unitPrice, total }) : {};
+  return { amount: solved.amount ?? amount, unitPrice: unitPrice ?? solved.unitPrice, cost: total ?? solved.total };
+}
+
+function initialPriceState(values: FuelFormValues): PriceState {
+  const filled = (['total', 'amount', 'unitPrice'] as const).filter((f) => !isBlank(values[f]));
+  return { queue: filled.slice(0, 2), derived: null };
+}
+
 export function useFuelForm(o: UseFuelFormOptions) {
-  const form = useFormState(() => initialValues(o));
-  const { values, setValues, setErrors } = form;
-  const [price, setPrice] = useState<PriceState>(() => ({
-    queue: (['total', 'amount', 'unitPrice'] as const).filter((f) => !isBlank(initialValues(o)[f])).slice(0, 2),
-    derived: null,
-  }));
-  const guard = useOdometerGuard(o.readings, o.record?.id);
-  const { saving, run } = useSaving();
+  const form = useEntryForm(o, () => initialValues(o));
+  const { values, setValues, setErrors, clearErrors, guard, run } = form;
+  const [price, setPrice] = useState(() => initialPriceState(form.initial));
   const isEv = o.vehicle.fuelType === 'ev';
-  const noun = isEv ? '電量' : '油量';
 
   const setField = useCallback(
     <K extends keyof FuelFormValues>(key: K, value: FuelFormValues[K]) => {
@@ -133,23 +133,17 @@ export function useFuelForm(o: UseFuelFormOptions) {
         const res = applyPriceEdit(values, price, key, value as string);
         setValues(res.values);
         setPrice(res.state);
-        setErrors((e) => ({ ...e, amount: undefined, unitPrice: undefined, total: undefined }));
+        clearErrors('amount', 'unitPrice', 'total');
         return;
       }
-      if (key === 'odometer' || key === 'date') guard.reset();
       form.setField(key, value);
     },
-    [values, price, setValues, setErrors, guard, form],
+    [values, price, setValues, clearErrors, form],
   );
 
   const applyInvoice = useCallback(
-    (fill: FuelInvoiceFill): ApplyInvoiceResult => {
-      const duplicate = o.fuelRecords.find(
-        (r) =>
-          (r.deletedAt === undefined || r.deletedAt === null) &&
-          r.id !== o.record?.id &&
-          r.invoiceNumber === fill.invoiceNumber,
-      );
+    (fill: FuelInvoiceFill): InvoiceApplyResult<FuelRecord> => {
+      const duplicate = findByInvoiceNumber(o.fuelRecords, fill.invoiceNumber, o.record?.id);
       if (duplicate) return { ok: false, duplicateOf: duplicate };
 
       setValues((prev) => ({
@@ -163,55 +157,33 @@ export function useFuelForm(o: UseFuelFormOptions) {
       }));
       setPrice({ queue: ['total', 'amount'], derived: null });
       guard.reset();
-      setErrors((prev) => {
-        const next = { ...prev };
-        delete next.date;
-        delete next.amount;
-        delete next.unitPrice;
-        delete next.total;
-        delete next.grade;
-        delete next.invoiceNumber;
-        return next;
-      });
+      clearErrors('date', 'amount', 'unitPrice', 'total', 'grade', 'invoiceNumber');
       return { ok: true };
     },
-    [o.fuelRecords, o.record?.id, setValues, guard, setErrors],
+    [o.fuelRecords, o.record?.id, setValues, guard, clearErrors],
   );
 
   const submit = useCallback(async (): Promise<SubmitResult<FuelRecord>> => {
-    const errors: Record<string, string> = {};
-    if (!isValidISODate(values.date)) errors.date = '請選擇日期';
-    const odometer = readNumber(values.odometer, 'odometer', errors, { required: '請輸入里程' });
-    const amount = readNumber(values.amount, 'amount', errors, { required: `請輸入${noun}`, positive: `${noun}需大於 0` });
-    const unitPrice = readNumber(values.unitPrice, 'unitPrice', errors);
-    const total = readNumber(values.total, 'total', errors);
+    const { errors, odometer, amount, unitPrice, total } = validate(values, isEv ? '電量' : '油量');
     setErrors(errors);
     if (Object.keys(errors).length > 0 || odometer === undefined || amount === undefined) {
       return { ok: false, reason: 'invalid' };
     }
     if (!guard.allow(odometer, values.date)) return { ok: false, reason: 'warning' };
 
-    // Only solve when at least one price field is blank; never overwrite an explicit 0.
-    const solved = unitPrice === undefined || total === undefined ? solvePrice({ amount, unitPrice, total }) : {};
-    const legacyPhotos = o.record?.photoIds && o.record.photoIds.length > 0 ? o.record.photoIds : undefined;
     const draft = compact({
-      id: o.record?.id,
-      createdAt: o.record?.createdAt,
-      vehicleId: o.vehicle.id,
+      ...entryIdentity(o.record, o.vehicle.id),
       date: values.date,
       odometer,
-      amount: solved.amount ?? amount,
-      unitPrice: unitPrice !== undefined ? unitPrice : solved.unitPrice,
-      cost: total !== undefined ? total : solved.total,
+      ...completePrices(amount, unitPrice, total),
       isFull: values.isFull,
       station: trimOrUndefined(values.station),
       grade: trimOrUndefined(values.grade),
       invoiceNumber: values.invoiceNumber || undefined,
       note: trimOrUndefined(values.note),
-      photoIds: legacyPhotos,
     });
     return run(() => saveRecord(o.db, 'fuel', draft as Draft<'fuel'>, o.now?.()));
-  }, [values, noun, setErrors, guard, o, run]);
+  }, [values, isEv, setErrors, guard, o, run]);
 
   return {
     values,
@@ -221,7 +193,7 @@ export function useFuelForm(o: UseFuelFormOptions) {
     derived: price.derived,
     warning: guard.warning,
     dirty: form.dirty,
-    saving,
+    saving: form.saving,
     isEdit: o.record !== undefined,
     unit: isEv ? ('kWh' as const) : ('L' as const),
     submit,

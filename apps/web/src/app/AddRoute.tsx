@@ -3,11 +3,6 @@ import { useHistory, type RouteComponentProps } from 'react-router-dom';
 import { useFormSheet } from './FormSheet';
 import { parseAddPath } from './deepLink';
 
-/**
- * /add/fuel | /add/maintenance | /add/expense reached by in-app navigation: open the sheet
- * over the home tab. (Cold starts from iOS Shortcuts / NFC are handled in main.tsx before
- * the router mounts.)
- */
 export function AddRoute(props: RouteComponentProps<{ kind: string }>) {
   const sheet = useFormSheet();
   const history = useHistory();

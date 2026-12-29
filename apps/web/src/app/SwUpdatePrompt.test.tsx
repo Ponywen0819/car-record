@@ -4,8 +4,6 @@ import { OverlayProvider, useToast } from '@ponywen0819/ui-kit';
 import { SwUpdatePrompt } from './SwUpdatePrompt';
 import { SW_UPDATE_EVENT, confirmSwUpdate, hasWaitingUpdate } from './registerServiceWorker';
 
-// confirmSwUpdate itself is covered by registerServiceWorker.test.ts (fake SW harness);
-// here we only verify the prompt wires the button to it. jsdom has no real ServiceWorkerRegistration.
 vi.mock('./registerServiceWorker', async (importOriginal) => {
   const actual = await importOriginal<typeof import('./registerServiceWorker')>();
   return { ...actual, confirmSwUpdate: vi.fn(() => true), hasWaitingUpdate: vi.fn(() => false) };

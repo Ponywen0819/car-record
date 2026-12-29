@@ -1,9 +1,3 @@
-export const PRECACHE_NAME = 'car-record-precache-v1';
-export const SHELL_CACHE_NAME = 'car-record-shell-v1';
-export const ASSETS_CACHE_NAME = 'car-record-assets-v1';
-export const DEFAULT_NAV_TIMEOUT_MS = 3_000;
-
-const INDEX_PATH = '/index.html';
 const BYPASS_PREFIXES = ['/api', '/cdn-cgi', '/healthz'] as const;
 
 export interface PrecacheEntry {
@@ -13,39 +7,22 @@ export interface PrecacheEntry {
 
 export type ManifestItem = string | PrecacheEntry;
 
-export interface SwDeps {
-  origin: string;
-  caches: CacheStorage;
-  fetch: (input: RequestInfo | URL, init?: RequestInit) => Promise<Response>;
-  /** Must never be called by handleInstall — activation is user-gated via SKIP_WAITING (see sw.ts). */
-  skipWaiting?: () => Promise<void> | void;
-  clientsClaim?: () => Promise<void> | void;
-  navTimeoutMs?: number;
-}
-
-export interface SwHandler {
-  handleInstall(): Promise<void>;
-  handleActivate(): Promise<void>;
-  /** Returns a response promise if intercepted, or null for Network-Only pass-through. */
-  handleFetch(request: Request, waitUntil?: (p: Promise<unknown>) => void): Promise<Response> | null;
-}
-
-export function shouldBypass(url: URL, origin: string, method: string): boolean {
+function shouldBypass(url: URL, origin: string, method: string): boolean {
   if (method !== 'GET') return true;
   if (url.origin !== origin) return true;
   return BYPASS_PREFIXES.some((prefix) => url.pathname === prefix || url.pathname.startsWith(`${prefix}/`));
 }
 
-export function isCacheableResponse(res: Response): boolean {
+function isCacheableResponse(res: Response): boolean {
   return res.status === 200 && res.type === 'basic' && !res.redirected;
 }
 
-export function isCacheableHtml(res: Response): boolean {
+function isCacheableHtml(res: Response): boolean {
   if (!isCacheableResponse(res)) return false;
   return (res.headers.get('content-type') ?? '').toLowerCase().includes('text/html');
 }
 
-export function normalizeManifest(entries: readonly ManifestItem[], origin: string): PrecacheEntry[] {
+function normalizeManifest(entries: readonly ManifestItem[], origin: string): PrecacheEntry[] {
   const byPath = new Map<string, PrecacheEntry>();
   for (const item of entries) {
     const rawUrl = typeof item === 'string' ? item : item.url;
@@ -59,205 +36,188 @@ export function normalizeManifest(entries: readonly ManifestItem[], origin: stri
   return [...byPath.values()];
 }
 
-export function precacheKey(entry: PrecacheEntry, origin: string): string {
+function precacheKey(entry: PrecacheEntry, origin: string): string {
   const base = `${origin}${entry.url}`;
   return entry.revision !== null ? `${base}?__WB_REVISION__=${encodeURIComponent(entry.revision)}` : base;
 }
 
-export function createSwHandler(manifest: readonly ManifestItem[], deps: SwDeps): SwHandler {
-  const { origin, caches } = deps;
-  const navTimeoutMs = deps.navTimeoutMs ?? DEFAULT_NAV_TIMEOUT_MS;
-  const entries = normalizeManifest(manifest, origin);
-  const entryByPath = new Map(entries.map((e) => [e.url, e]));
-  const validPrecacheKeys = new Set(entries.map((e) => precacheKey(e, origin)));
-  const shellUrl = `${origin}${INDEX_PATH}`;
+export const PRECACHE_NAME = 'car-record-precache-v1';
+export const SHELL_CACHE_NAME = 'car-record-shell-v1';
+export const ASSETS_CACHE_NAME = 'car-record-assets-v1';
 
-  async function matchShell(): Promise<Response | undefined> {
-    if (await caches.has(SHELL_CACHE_NAME)) {
-      const hit = await (await caches.open(SHELL_CACHE_NAME)).match(shellUrl);
-      if (hit) return hit;
+interface SwDeps {
+  origin: string;
+  caches: CacheStorage;
+  fetch: (input: RequestInfo | URL, init?: RequestInit) => Promise<Response>;
+  skipWaiting?: () => Promise<void> | void;
+  clientsClaim?: () => Promise<void> | void;
+  navTimeoutMs?: number;
+}
+
+type WaitUntil = (p: Promise<unknown>) => void;
+
+async function matchIfExists(caches: CacheStorage, cacheName: string, key: string): Promise<Response | undefined> {
+  if (!(await caches.has(cacheName))) return undefined;
+  return (await caches.open(cacheName)).match(key);
+}
+
+async function cacheFirst(
+  { caches, fetch }: SwDeps,
+  cacheName: string,
+  key: string,
+  request: Request,
+): Promise<Response> {
+  const hit = await matchIfExists(caches, cacheName, key);
+  if (hit) return hit;
+  const res = await fetch(request);
+  if (isCacheableResponse(res)) {
+    try {
+      await (await caches.open(cacheName)).put(key, res.clone());
+    } catch {
     }
-    const indexEntry = entryByPath.get(INDEX_PATH);
-    if (indexEntry && (await caches.has(PRECACHE_NAME))) {
-      return (await caches.open(PRECACHE_NAME)).match(precacheKey(indexEntry, origin));
-    }
-    return undefined;
+  }
+  return res;
+}
+
+async function precacheEntry(deps: SwDeps, cache: Cache, entry: PrecacheEntry): Promise<void> {
+  const key = precacheKey(entry, deps.origin);
+  if (await cache.match(key)) return;
+  const url = `${deps.origin}${entry.url}`;
+  const req = entry.revision !== null ? new Request(url, { cache: 'reload' }) : new Request(url);
+  const res = await deps.fetch(req);
+  if (!isCacheableResponse(res)) {
+    throw new Error(`Precache failed for ${entry.url}: status=${res.status} type=${res.type}`);
+  }
+  await cache.put(key, res);
+}
+
+async function install(deps: SwDeps, entries: PrecacheEntry[]): Promise<void> {
+  const cache = await deps.caches.open(PRECACHE_NAME);
+  await Promise.all(entries.map((entry) => precacheEntry(deps, cache, entry)));
+}
+
+async function deleteOutdatedCaches(caches: CacheStorage): Promise<void> {
+  for (const name of await caches.keys()) {
+    const ours = name.startsWith('workbox-') || name.startsWith('car-record-');
+    if (ours && name !== PRECACHE_NAME) await caches.delete(name);
+  }
+}
+
+async function prunePrecache(caches: CacheStorage, validKeys: ReadonlySet<string>): Promise<void> {
+  if (!(await caches.has(PRECACHE_NAME))) return;
+  const cache = await caches.open(PRECACHE_NAME);
+  for (const req of await cache.keys()) {
+    if (!validKeys.has(req.url)) await cache.delete(req);
+  }
+}
+
+async function activate(deps: SwDeps, entries: PrecacheEntry[]): Promise<void> {
+  const validKeys = new Set(entries.map((e) => precacheKey(e, deps.origin)));
+  await deleteOutdatedCaches(deps.caches);
+  await prunePrecache(deps.caches, validKeys);
+  await deps.clientsClaim?.();
+}
+
+const DEFAULT_NAV_TIMEOUT_MS = 3_000;
+
+type RaceOutcome =
+  | { kind: 'response'; response: Response }
+  | { kind: 'error'; error: unknown }
+  | { kind: 'timeout' };
+
+function raceTimeout(response: Promise<Response>, timeoutMs: number): Promise<RaceOutcome> {
+  return new Promise((resolve) => {
+    const timer = setTimeout(() => resolve({ kind: 'timeout' }), timeoutMs);
+    response.then(
+      (res) => {
+        clearTimeout(timer);
+        resolve({ kind: 'response', response: res });
+      },
+      (error) => {
+        clearTimeout(timer);
+        resolve({ kind: 'error', error });
+      },
+    );
+  });
+}
+
+function createShell({ origin, caches }: SwDeps, indexEntry: PrecacheEntry | undefined) {
+  const shellUrl = `${origin}/index.html`;
+
+  async function match(): Promise<Response | undefined> {
+    const hit = await matchIfExists(caches, SHELL_CACHE_NAME, shellUrl);
+    if (hit || !indexEntry) return hit;
+    return matchIfExists(caches, PRECACHE_NAME, precacheKey(indexEntry, origin));
   }
 
-  async function saveShell(res: Response): Promise<void> {
+  async function save(res: Response): Promise<void> {
     try {
       const cache = await caches.open(SHELL_CACHE_NAME);
       await cache.put(shellUrl, res);
     } catch {
-      // Cache write errors (e.g. storage quota) must never break navigation.
     }
   }
 
-  async function handleInstall(): Promise<void> {
-    const cache = await caches.open(PRECACHE_NAME);
-    await Promise.all(
-      entries.map(async (entry) => {
-        const key = precacheKey(entry, origin);
-        if (await cache.match(key)) return;
-        const req = entry.revision !== null
-          ? new Request(`${origin}${entry.url}`, { cache: 'reload' })
-          : new Request(`${origin}${entry.url}`);
-        const res = await deps.fetch(req);
-        if (!isCacheableResponse(res)) {
-          throw new Error(`Precache failed for ${entry.url}: status=${res.status} type=${res.type}`);
-        }
-        await cache.put(key, res);
-      }),
-    );
-    // No skipWaiting here on purpose: the new worker must wait so an open page is never
-    // reloaded under the user. Activation happens via the SKIP_WAITING message (sw.ts)
-    // after the user confirms the update prompt (registerServiceWorker.confirmSwUpdate).
+  async function refresh(res: Response, waitUntil?: WaitUntil): Promise<void> {
+    if (!isCacheableHtml(res)) return;
+    const update = save(res.clone());
+    if (waitUntil) waitUntil(update);
+    else await update;
   }
 
-  async function handleActivate(): Promise<void> {
-    const names = await caches.keys();
-    for (const name of names) {
-      if (name === SHELL_CACHE_NAME || name === ASSETS_CACHE_NAME) {
-        await caches.delete(name);
-      } else if (name !== PRECACHE_NAME && (name.startsWith('workbox-') || name.startsWith('car-record-'))) {
-        await caches.delete(name);
-      }
-    }
-    if (await caches.has(PRECACHE_NAME)) {
-      const cache = await caches.open(PRECACHE_NAME);
-      const cachedRequests = await cache.keys();
-      for (const req of cachedRequests) {
-        if (!validPrecacheKeys.has(req.url)) {
-          await cache.delete(req);
-        }
-      }
-    }
-    await deps.clientsClaim?.();
-  }
+  return { match, refresh };
+}
 
-  async function handleNavigate(
-    request: Request,
-    waitUntil?: (p: Promise<unknown>) => void,
-  ): Promise<Response> {
-    // Forward the original Request untouched (no init argument) so mode:'navigate' and
-    // redirect:'manual' are preserved — a 302 from an auth proxy arrives as opaqueredirect
-    // and lets the browser perform the full-page redirect naturally.
-    const networkPromise = deps.fetch(request);
+function createNavigationHandler(deps: SwDeps, indexEntry: PrecacheEntry | undefined) {
+  const navTimeoutMs = deps.navTimeoutMs ?? DEFAULT_NAV_TIMEOUT_MS;
+  const shell = createShell(deps, indexEntry);
 
-    type RaceOutcome =
-      | { kind: 'response'; response: Response }
-      | { kind: 'error'; error: unknown }
-      | { kind: 'timeout' };
+  return async function handleNavigate(request: Request, waitUntil?: WaitUntil): Promise<Response> {
+    const network = deps.fetch(request);
+    const outcome = await raceTimeout(network, navTimeoutMs);
 
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    const outcome = await new Promise<RaceOutcome>((resolve) => {
-      timer = setTimeout(() => resolve({ kind: 'timeout' }), navTimeoutMs);
-      networkPromise.then(
-        (response) => {
-          clearTimeout(timer);
-          resolve({ kind: 'response', response });
-        },
-        (error) => {
-          clearTimeout(timer);
-          resolve({ kind: 'error', error });
-        },
-      );
-    });
-
-    // 5xx = the gateway is up but the server isn't: same as offline, so fall through to the cache.
-    const serverDown = outcome.kind === 'response' && outcome.response.status >= 500;
-    if (outcome.kind === 'response' && !serverDown) {
-      if (isCacheableHtml(outcome.response)) {
-        const update = saveShell(outcome.response.clone());
-        if (waitUntil) waitUntil(update);
-        else await update;
-      }
+    if (outcome.kind === 'response' && outcome.response.status < 500) {
+      await shell.refresh(outcome.response, waitUntil);
       return outcome.response;
     }
 
-    const cached = await matchShell();
-    if (outcome.kind === 'timeout') {
-      if (cached) {
-        // Keep the in-flight request attached so late rejections are caught and late 200 HTML refreshes cache.
-        const settle = networkPromise
-          .then((res) => (isCacheableHtml(res) ? saveShell(res.clone()) : undefined))
-          .catch(() => {});
+    const cached = await shell.match();
+    if (cached) {
+      if (outcome.kind === 'timeout') {
+        const settle = network.then((res) => shell.refresh(res)).catch(() => {});
         waitUntil?.(settle);
-        return cached;
       }
-      // Nothing cached yet: wait for the network response instead of failing.
-      const res = await networkPromise;
-      if (isCacheableHtml(res)) {
-        const update = saveShell(res.clone());
-        if (waitUntil) waitUntil(update);
-        else await update;
-      }
-      return res;
+      return cached;
     }
-
-    if (cached) return cached;
     if (outcome.kind === 'response') return outcome.response;
-    throw outcome.error;
-  }
-
-  async function handlePrecachedAsset(entry: PrecacheEntry, request: Request): Promise<Response> {
-    const key = precacheKey(entry, origin);
-    if (await caches.has(PRECACHE_NAME)) {
-      const hit = await (await caches.open(PRECACHE_NAME)).match(key);
-      if (hit) return hit;
-    }
-    const res = await deps.fetch(request);
-    if (isCacheableResponse(res)) {
-      try {
-        await (await caches.open(PRECACHE_NAME)).put(key, res.clone());
-      } catch {
-        // Ignore storage write errors.
-      }
-    }
+    if (outcome.kind === 'error') throw outcome.error;
+    const res = await network;
+    await shell.refresh(res, waitUntil);
     return res;
-  }
+  };
+}
 
-  async function handleHashedAsset(url: URL, request: Request): Promise<Response> {
-    if (await caches.has(ASSETS_CACHE_NAME)) {
-      const hit = await (await caches.open(ASSETS_CACHE_NAME)).match(url.href);
-      if (hit) return hit;
-    }
-    const res = await deps.fetch(request);
-    if (isCacheableResponse(res)) {
-      try {
-        await (await caches.open(ASSETS_CACHE_NAME)).put(url.href, res.clone());
-      } catch {
-        // Ignore storage write errors.
-      }
-    }
-    return res;
-  }
+export function createSwHandler(manifest: readonly ManifestItem[], deps: SwDeps) {
+  const { origin } = deps;
+  const entries = normalizeManifest(manifest, origin);
+  const entryByPath = new Map(entries.map((e) => [e.url, e]));
+  const handleNavigate = createNavigationHandler(deps, entryByPath.get('/index.html'));
 
-  function handleFetch(
-    request: Request,
-    waitUntil?: (p: Promise<unknown>) => void,
-  ): Promise<Response> | null {
+  function handleFetch(request: Request, waitUntil?: WaitUntil): Promise<Response> | null {
     const url = new URL(request.url, origin);
     if (shouldBypass(url, origin, request.method)) return null;
-
-    if (request.mode === 'navigate') {
-      return handleNavigate(request, waitUntil);
-    }
-
-    // Never serve index.html Cache-First for non-navigate requests.
-    if (url.pathname === INDEX_PATH) return null;
+    if (request.mode === 'navigate') return handleNavigate(request, waitUntil);
+    if (url.pathname === '/index.html') return null;
 
     const precached = entryByPath.get(url.pathname);
-    if (precached) {
-      return handlePrecachedAsset(precached, request);
-    }
-
-    if (url.pathname.startsWith('/assets/')) {
-      return handleHashedAsset(url, request);
-    }
-
+    if (precached) return cacheFirst(deps, PRECACHE_NAME, precacheKey(precached, origin), request);
+    if (url.pathname.startsWith('/assets/')) return cacheFirst(deps, ASSETS_CACHE_NAME, url.href, request);
     return null;
   }
 
-  return { handleInstall, handleActivate, handleFetch };
+  return {
+    handleInstall: () => install(deps, entries),
+    handleActivate: () => activate(deps, entries),
+    handleFetch,
+  };
 }
